@@ -609,6 +609,7 @@ class PhaseInstructionTests(unittest.TestCase):
         # No managed item is added or moved, but a Codex line written earlier changes behavior: the Upgrade section
         # says so, together with the Claude lines.
         upgrade = flat(unreleased.split("### Upgrade", 1)[1])
+        self.assertIn("now take effect, without a new question", upgrade)
         self.assertIn("and a Codex phase line with a model or an effort when Codex conducts. Remove or change a line to "
                       "keep the defaults.", upgrade)
 

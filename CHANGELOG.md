@@ -617,6 +617,10 @@ Upgrading from 0.2.0:
    notifications (step 5). Until you run it, agents cite skills that are not installed, the Codex
    copies are outdated and the hook entries in `~/.claude/settings.json` point to a script that no
    longer exists, so Claude Code may report a hook error. Keep rerunning it after every `git pull`.
+   If you installed from `main` and record process metrics: an issue estimated before the upgrade and
+   reviewed after it reads `planned_not_run` for the former reviewers and `unplanned` for
+   `dev-reviewer`, so upgrade before an issue's estimation step or after its review. A review in
+   progress during the upgrade has the former names in its earlier cycles.
 2. The installer may refuse or skip something on your machine:
    - A symbolic link at `~/.local`, `~/.local/share`, `~/.claude/agents` or `~/.codex/agents` stops
      the installer and the uninstaller before any change, as any symlinked parent does, on a machine
@@ -686,11 +690,12 @@ Upgrading from 0.2.0:
    - A Claude phase line with a model alias or an effort applies to every role of that phase when
      Claude Code conducts, and a Codex phase line with a model or an effort when Codex conducts.
      Remove or change a line to keep the defaults. A toolkit older than this release refuses a
-     settings file with the effort `auto`, whose band comment in your file may be outdated (see
-     Changed).
+     settings file with the effort `auto`.
    - A `## Notifications` section is ignored and may be deleted.
+   - The `auto` band comment of a `config.md` created from an earlier `main`, edited or not, may be
+     outdated: only you correct it, by hand (see Changed).
 9. If you read `process-metrics v1` records or the second AI's results with your own tools, before
-   records are posted with `process-metrics: on`:
+   records are written with `process-metrics: on` or `local`:
    - accept the roles `dev-reviewer` (review verdicts, findings and estimates),
      `architect-reviewer` (verdict `none`) and `architecture-reviewer`;
    - accept the planning block's `requested_by`, `points` and `story_points`, the estimate's
@@ -699,10 +704,6 @@ Upgrading from 0.2.0:
    - take the first move to Doing from the board's events, as the updated reader rule says;
    - accept the review skill names in `specialized_reviewers` and the `skill` key of a
      `dev-reviewer` run.
-
-   An issue estimated before the upgrade and reviewed after it reads `planned_not_run` for the former
-   reviewers and `unplanned` for `dev-reviewer`: upgrade before an issue's estimation step or after
-   its review. A review in progress during the upgrade has the former names in its earlier cycles.
 10. If you already use the `process-metrics` extractor (it is not installed), copy the export command
     of `docs/process-metrics.md` again: exports made with the earlier one are refused
     (`missing_field`). Extract again with `--previous`, which still accepts your `invocations.csv`;
