@@ -11,6 +11,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from changelog_support import release_section
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE = "core/skills/devops/SKILL.md"
 STACK_SKILLS = ("java-spring-dev", "supabase-dev", "flutter-dev", "web-dev")
@@ -52,13 +54,12 @@ GENERATED = {"architect": ("architect", "architect-reviewer"), "qa": ("qa",), "a
 # The roles whose Knowledge only gains the item, every line it had before staying as it was, or, for the `dev`, whose
 # item takes the place of the line that started as below (and still starts its item).
 KEPT_KNOWLEDGE = {"architect": None, "qa": None, "analyst": None, "dev": "- The `devops` skill when "}
-# A phrase only each slice's changelog entry carries, with the group of Unreleased it belongs to.
+# A phrase only each slice's changelog entry carries, with the group of release 0.3.0 it belongs to.
 CHANGELOG_ENTRIES = {
     "The `architect` and `qa` agents now cover observability": "Changed",
     "The `analyst` now asks for operational requirements": "Changed",
     "The `dev` now reads the observability step of the `devops` skill": "Changed",
     "`observability-review` skill, hidden, installed for Claude Code": "Added",
-    "Rerun `./scripts/install.sh` to link the new `observability-review` skill": "Upgrade",
     "The Reviewer step of the global instructions gains the `observability-review` trigger": "Changed",
 }
 
@@ -244,14 +245,14 @@ class RoleItemTests(unittest.TestCase):
 
 
 class ChangelogTests(unittest.TestCase):
-    """AC22: each user-visible slice has its own entry under Unreleased, in the group it belongs to."""
+    """AC22: each user-visible slice has its own entry in release 0.3.0, in the group it belongs to."""
 
-    def test_each_slice_has_its_entry_under_unreleased(self) -> None:
-        unreleased = read("CHANGELOG.md").split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
+    def test_each_slice_has_its_entry_in_the_release(self) -> None:
+        release = release_section(read("CHANGELOG.md"))
 
         for phrase, group in CHANGELOG_ENTRIES.items():
             with self.subTest(phrase=phrase):
-                group_text = unreleased.split(f"\n### {group}\n", 1)[1].split("\n### ", 1)[0]
+                group_text = release.split(f"\n### {group}\n", 1)[1].split("\n### ", 1)[0]
                 entries = [entry for entry in group_text.split("\n- ") if phrase in " ".join(entry.split())]
 
                 self.assertEqual(len(entries), 1)

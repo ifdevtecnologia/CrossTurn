@@ -5,7 +5,7 @@ install of both targets the hidden skill is linked on both skill paths with its 
 `architect`, `qa` and their generated reviewers cite it (Claude Markdown and the `developer_instructions` Codex loads),
 the installed global instructions carry nothing of it (decision 13), status.sh reports it as ok, and uninstalling one
 target removes only that target's link. The upgrade case clones this repository at the main commit the change started
-from, installs it, moves to the committed HEAD the way `git pull` would and reruns install.sh as Upgrade note 20 says:
+from, installs it, moves to the committed HEAD the way `git pull` would and reruns install.sh as the Upgrade section says:
 the skill is linked and the five Codex agent copies whose Knowledge changed are refreshed, without backups. It
 exercises the committed HEAD and skips when the base commit is not available (shallow clones).
 """
@@ -41,7 +41,7 @@ CITING_AGENTS = {"dev", "dev-reviewer", "architect", "architect-reviewer", "qa"}
 INSTRUCTIONS = (".claude/CLAUDE.md", ".codex/AGENTS.md")
 # The main commit this change started from (issue #184): it has no `diagrams` skill.
 BASE_COMMIT = "56825eea248a319c980e1b6cebf49e6389c9f9f9"
-# The Codex agent copies Upgrade note 20 says the rerun refreshes.
+# The Codex agent copies the Upgrade section says the rerun refreshes.
 REFRESHED = ("architect", "architect-reviewer", "dev", "dev-reviewer", "qa")
 BACKUPS = ".ifdev-ai-tools/backups"
 COPY = re.compile(r"\.codex/agents/.+\.toml")
@@ -152,7 +152,7 @@ class DiagramsUpgradeTests(unittest.TestCase):
         pending = [rel for rel, state in states.items() if state != "ok"]
         copied = sum(1 for rel in pending if COPY.fullmatch(rel))
 
-        # The rerun Upgrade note 20 asks for: a bare install.sh reinstalls the recorded targets.
+        # The rerun the Upgrade section asks for: a bare install.sh reinstalls the recorded targets.
         rerun = self.run_script("install.sh")
 
         self.assert_ok(rerun)

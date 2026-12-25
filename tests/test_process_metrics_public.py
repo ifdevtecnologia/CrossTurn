@@ -9,6 +9,7 @@ import sys
 import unittest
 from collections import Counter
 
+from changelog_support import release_section
 from process_metrics_public_support import (
     CATALOGS,
     CLIENT,
@@ -631,6 +632,6 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn("only they worked", amendment)
 
     def test_ac36_the_change_is_in_the_changelog(self) -> None:
-        unreleased = self.read("CHANGELOG.md").split("## Unreleased")[1].split("\n## ")[0]
+        unreleased = release_section(self.read("CHANGELOG.md"))
         self.assertIn("--public", unreleased)
         self.assertIn("report-YYYY-MM.public.en.md", unreleased)

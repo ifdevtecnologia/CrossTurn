@@ -17,6 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from changelog_support import release_section
 from second_ai_support import (
     BRIEF,
     GIT,
@@ -1712,7 +1713,7 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn(f"| `{reason}` |", guide, reason)
 
     def test_the_changelog_has_the_entry(self) -> None:
-        unreleased = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n## ")[1]
+        unreleased = release_section((REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
 
         self.assertIn("second_ai.py run", unreleased)
         self.assertIn("second_ai.py plan", unreleased)

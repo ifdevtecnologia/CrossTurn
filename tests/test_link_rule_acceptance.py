@@ -4,7 +4,7 @@ The Dev's module (test_link_rule) pins the texts in core/ and calls the validato
 what a machine gets: both targets installed into a temporary HOME with the real install.sh, where the `ux` agent of
 Claude and of Codex names the rule and the installed `ux-review` skill carries it (AC1 to AC4); and the real
 validate.sh on a fixture copy, which refuses a referrer that stops naming the rule, a second definition and a source
-without its section (AC5), plus the CHANGELOG entry under Unreleased, Changed. The developer's HOME is never used.
+without its section (AC5), plus the CHANGELOG entry in release 0.3.0, Changed. The developer's HOME is never used.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ try:
 except ModuleNotFoundError:  # Python < 3.11
     tomllib = None
 
+from changelog_support import release_section
 from test_codex_target import CodexTestCase
 from test_validate import ValidatorTestCase
 
@@ -173,12 +174,12 @@ class ValidatorLinkRuleAcceptanceTests(ValidatorTestCase):
 
 
 class ChangelogLinkRuleTests(unittest.TestCase):
-    """AC5: the user-visible change is under Unreleased, Changed."""
+    """AC5: the user-visible change is in release 0.3.0, Changed."""
 
-    def test_ac5_the_changelog_describes_it_under_unreleased_changed(self) -> None:
+    def test_ac5_the_changelog_describes_it_under_changed(self) -> None:
         text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-        unreleased = text.split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
-        changed = one_line(re.split(r"\n### ", unreleased.split("\n### Changed\n", 1)[1], maxsplit=1)[0])
+        release = release_section(text)
+        changed = one_line(re.split(r"\n### ", release.split("\n### Changed\n", 1)[1], maxsplit=1)[0])
 
         self.assertIn("Links have no underline by default", changed)
         self.assertIn("3:1 contrast against the surrounding text", changed)

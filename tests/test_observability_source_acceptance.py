@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import unittest
 
+from changelog_support import release_section
 from test_observability_source import REFERENCE, SOURCE, STACK_SKILLS, SUB_ITEMS, observability_item, read
 
 # AC4: SaaS vendors and products of monitoring, crash reporting, logging and analytics, written out here so a stack item
@@ -29,19 +30,19 @@ RECORD = "docs/decisions/0012-observability-in-the-development-flow.md"
 ENTRY_PHRASE = "gain a short observability item with the stack's native features"
 
 
-def unreleased(heading: str) -> str:
-    section = CHANGELOG.split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
+def released(heading: str) -> str:
+    section = release_section(CHANGELOG)
 
     return section.split(f"\n### {heading}\n", 1)[1].split("\n### ", 1)[0]
 
 
 def changelog_entry() -> str:
     # The changelog wraps its lines: compare each entry as one line.
-    entries = [" ".join(entry.split()) for entry in re.split(r"\n(?=- )", unreleased("Changed"))]
+    entries = [" ".join(entry.split()) for entry in re.split(r"\n(?=- )", released("Changed"))]
     entries = [entry for entry in entries if ENTRY_PHRASE in entry]
 
     if len(entries) != 1:
-        raise AssertionError(f"expected one Unreleased entry for this slice, found {len(entries)}")
+        raise AssertionError(f"expected one release entry for this slice, found {len(entries)}")
 
     return entries[0]
 
@@ -88,7 +89,7 @@ class NewTextAcceptanceTests(unittest.TestCase):
 class RecordAcceptanceTests(unittest.TestCase):
     """AC7: the changelog entry, the accepted decision record and the amendment of 0011."""
 
-    def test_ac7_the_changelog_entry_is_under_unreleased_changed_and_names_the_four_stack_skills(self) -> None:
+    def test_ac7_the_changelog_entry_is_under_changed_and_names_the_four_stack_skills(self) -> None:
         entry = changelog_entry()
 
         self.assertIn("the observability step of the `devops` skill", entry)

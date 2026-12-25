@@ -3,7 +3,7 @@
 They complement `test_diagrams`, which pins the text of the skill and of the role items: here a role run by another AI
 loads its definition through the engine's real reader (the checkout, and a trusted copy with the installation check on)
 and receives the skill only when its role cites it (AC4); the installer's usage counts agree with the managed items of
-each target (AC7); the Upgrade note is the twentieth (AC7); and the decision record has the structure of the confirmed
+each target (AC7); the Upgrade section asks for the rerun (AC7); and the decision record has the structure of the confirmed
 proposal, with dated sources (AC1). Synthetic data only; no real AI is started.
 """
 
@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from changelog_support import release_section
 from second_ai_support import REPO_ROOT, engine, module, safe_modes
 
 SKILL = "diagrams"
@@ -116,20 +117,15 @@ class InstallerUsageCountTests(unittest.TestCase):
 
 
 class UpgradeNoteTests(unittest.TestCase):
-    """AC7: the note of this change is Upgrade note 20 and names both targets' rerun and the Codex copies it refreshes.
-    Later notes may follow it, and may name the skill, without moving it (as in `test_discovery_acceptance`)."""
+    """AC7: the Upgrade section of the release asks for one rerun, which refreshes the Codex copies of both targets."""
 
-    def test_the_note_is_the_twentieth_and_names_the_refreshed_copies(self) -> None:
-        unreleased = read("CHANGELOG.md").split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
-        upgrade = unreleased.split("\n### Upgrade\n", 1)[1]
+    def test_the_section_names_the_rerun_and_the_refreshed_copies(self) -> None:
+        upgrade = release_section(read("CHANGELOG.md")).split("\n### Upgrade\n", 1)[1]
         numbers = [int(number) for number in re.findall(r"(?m)^(\d+)\. ", upgrade)]
-        notes = dict(re.findall(r"(?ms)^(\d+)\. (.+?)(?=^\d+\. |\Z)", upgrade))
-        own = [number for number, body in notes.items() if f"link the new `{SKILL}` skill" in flat(body)]
 
         self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
-        self.assertEqual(own, ["20"])
-        self.assertIn("the Codex copies of the `architect`, `architect-reviewer`, `dev`, `dev-reviewer` and `qa`"
-                      " agents", flat(notes["20"]))
+        self.assertIn("`./scripts/install.sh` once", flat(upgrade))
+        self.assertIn("refreshes the Codex agent copies in `~/.codex/agents/`", flat(upgrade))
 
 
 class DecisionRecordTests(unittest.TestCase):

@@ -22,6 +22,7 @@ sys.path[:0] = [str(REPO_ROOT / "scripts"), str(REPO_ROOT / "second-ai"), str(RE
 
 import sa_roles  # noqa: E402
 import validate  # noqa: E402
+from changelog_support import release_section  # noqa: E402
 from test_review_pairs_acceptance import core_reader  # noqa: E402
 
 SKILL = "diagrams"
@@ -411,27 +412,25 @@ class SecondAiDefinitionTests(unittest.TestCase):
 
 
 class ChangelogAndDocsTests(unittest.TestCase):
-    """AC7: the changelog's Added entry and Upgrade note, and the team guide's list of role skills."""
+    """AC7: the changelog's Added entry and Upgrade section, and the team guide's list of role skills."""
 
     def setUp(self) -> None:
-        self.unreleased = read("CHANGELOG.md").split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
+        self.release = release_section(read("CHANGELOG.md"))
 
     def test_the_added_entry_names_the_skill_for_both_targets(self) -> None:
-        added = self.unreleased.split("\n### Added\n", 1)[1].split("\n### ", 1)[0]
+        added = self.release.split("\n### Added\n", 1)[1].split("\n### ", 1)[0]
 
         self.assertIn(f"- `{SKILL}` skill, hidden, installed for Claude Code", added)
         self.assertIn("See decision record 0016.", flat(added))
 
-    def test_the_upgrade_note_is_numbered_after_the_earlier_ones_and_names_the_opt_out(self) -> None:
-        upgrade = self.unreleased.split("\n### Upgrade\n", 1)[1]
+    def test_the_upgrade_section_links_the_skills_and_names_the_opt_out(self) -> None:
+        upgrade = self.release.split("\n### Upgrade\n", 1)[1]
         numbers = [int(number) for number in re.findall(r"(?m)^(\d+)\. ", upgrade)]
-        last = flat(re.split(r"(?m)^\d+\. ", upgrade)[-1])
 
         self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
-        self.assertTrue(last.startswith(f"Rerun `./scripts/install.sh` to link the new `{SKILL}` skill for each"
-                                        " installed target"), last)
-        self.assertIn("on by default", last)
-        self.assertIn(f"`{OPT_OUT}`", last)
+        self.assertIn("links the new agents (`dev-reviewer`, `architect-reviewer`) and skills", flat(upgrade))
+        self.assertIn("Diagrams are kept by default", flat(upgrade))
+        self.assertIn(f"`{OPT_OUT}`", flat(upgrade))
 
     def test_the_team_guide_lists_the_skill_with_its_roles(self) -> None:
         self.assertIn(f"[`{SKILL}`](../core/skills/{SKILL}/SKILL.md) (the `dev`, the `architect`, `qa` and their"

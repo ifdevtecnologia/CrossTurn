@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from changelog_support import release_section
 from second_ai_support import (
     MODEL,
     REPO_ROOT,
@@ -860,17 +861,17 @@ class DocumentationTests(unittest.TestCase):
         # F9: a line ticked before this release runs now.
         self.assertIn("<!-- A Testing line ticked before this release now runs in each qa cycle of an allowed project and "
                       "runs the project's tests, whose output goes to the provider; untick it to keep it off. -->\n", example)
-        unreleased = self.read("CHANGELOG.md").split("\n## ")[1]
+        unreleased = release_section(self.read("CHANGELOG.md"))
         added, upgrade = unreleased.split("### Upgrade")
         added, changed = added.split("### Changed")
 
         self.assertIn("- Second validation of Testing by Codex:", added)
         self.assertIn("run --kind testing", added)
         self.assertNotIn("Testing by Codex", upgrade)
-        self.assertIn("If you ticked `- [x] Testing: Codex` before this release", upgrade)
-        self.assertIn("Untick the line to keep it off.", upgrade)
+        self.assertIn("`- [x] Testing: Codex` now runs in each `qa` cycle", upgrade)
+        self.assertIn("Untick it to keep it off.", upgrade)
         # Slice S2: a new-tests line ticked earlier now proposes tests.
-        self.assertIn("If you ticked `- [x] Testing may write new tests` before this release", upgrade)
+        self.assertIn("`- [x] Testing may write new tests` now lets Codex propose test files", upgrade)
         self.assertIn("- Proposed tests from the second validation of Testing:", added)
         self.assertIn("second_ai.py apply", added)
         self.assertNotIn("stays\n  not supported yet", added)

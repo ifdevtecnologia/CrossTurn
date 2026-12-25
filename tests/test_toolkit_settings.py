@@ -31,6 +31,7 @@ sys.path.insert(0, str(RUNTIME))
 import ts_parse  # noqa: E402
 import ts_read  # noqa: E402
 import ts_schema  # noqa: E402
+from changelog_support import release_section  # noqa: E402
 from ts_schema import KNOWN_AIS, RUN_PHASE, SECOND_REVIEW, VALUE_SETTINGS, KnownAI, Message, SettingsError  # noqa: E402
 
 SETTINGS = ".config/ifdev-agent-team/config.md"
@@ -1356,7 +1357,7 @@ class DocumentationTests(unittest.TestCase):
                       (decisions / "0008-second-ai.md").read_text(encoding="utf-8"))
 
     def test_the_changelog_has_the_entry_and_the_upgrade_note(self) -> None:
-        unreleased = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n## ")[1]
+        unreleased = release_section((REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         added, upgrade = unreleased.split("### Upgrade")
 
         self.assertIn("~/.config/ifdev-agent-team/config.md", added)

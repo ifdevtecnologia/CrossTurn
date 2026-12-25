@@ -12,6 +12,8 @@ import re
 import unittest
 from pathlib import Path
 
+from changelog_support import release_heading
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ("analyst", "po")
 
@@ -126,12 +128,12 @@ class QuestionFilterTests(unittest.TestCase):
 
 
 class ChangelogTests(unittest.TestCase):
-    """AC5: one entry under Unreleased > Changed, found by its own text."""
+    """AC5: one entry in release 0.3.0 > Changed, found by its own text."""
 
     def test_the_changelog_announces_the_filter(self) -> None:
         entries = changelog_entries(read("CHANGELOG.md"), CHANGELOG_OPENING)
 
-        self.assertEqual([heading for heading, _ in entries], ["## Unreleased > ### Changed"])
+        self.assertEqual([heading for heading, _ in entries], [f"{release_heading(read('CHANGELOG.md'))} > ### Changed"])
         entry = entries[0][1]
 
         for phrase in ("only the business owner", "recorded assumption", "dropped", "Technical decisions",
