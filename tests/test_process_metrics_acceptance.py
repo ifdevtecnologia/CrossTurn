@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from changelog_support import release_section
 from test_install import REPO_ROOT, InstallerTestCase, snapshot
 
 CLAUDE_SKILL = ".claude/skills/process-metrics"
@@ -30,8 +31,8 @@ def read(rel: str) -> str:
     return (REPO_ROOT / rel).read_text(encoding="utf-8")
 
 
-def unreleased() -> str:
-    return read("CHANGELOG.md").split("## Unreleased", 1)[1].split("\n## ", 1)[0]
+def release() -> str:
+    return release_section(read("CHANGELOG.md"))
 
 
 class ProcessMetricsInstallAcceptanceTest(InstallerTestCase):
@@ -196,8 +197,8 @@ class ProcessMetricsDocsAcceptanceTest(unittest.TestCase):
             with self.subTest(link=target):
                 self.assertTrue((doc_dir / target).exists(), target)
 
-    def test_criterion_11_changelog_unreleased_has_added_changed_and_upgrade_with_rerun_and_off(self) -> None:
-        section = unreleased()
+    def test_criterion_11_changelog_release_has_added_changed_and_upgrade_with_rerun_and_off(self) -> None:
+        section = release()
         for heading in ("### Added", "### Changed", "### Upgrade"):
             self.assertIn(heading, section)
         added = section.split("### Added", 1)[1].split("\n### ", 1)[0]
@@ -280,7 +281,7 @@ class LocalDirectoryFromSettingsAcceptanceTest(unittest.TestCase):
         reader = read("settings/toolkit_settings.py")
         self.assertNotIn("the process metrics and the benchmark do not read it yet", reader)
         self.assertIn("the process metrics take their local directory from it", reader)
-        self.assertIn("toolkit_settings.py get metrics.dir", unreleased().split("### Changed", 1)[1].split("\n### ", 1)[0])
+        self.assertIn("toolkit_settings.py get metrics.dir", release().split("### Changed", 1)[1].split("\n### ", 1)[0])
 
 
 if __name__ == "__main__":

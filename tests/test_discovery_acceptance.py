@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unittest
 
+from changelog_support import release_heading, release_section
 from test_question_filter_acceptance import FILTER, REPO_ROOT, changelog_entries, flat, read, section, targets
 from test_role_knowledge_skills import frontmatter
 
@@ -84,10 +85,8 @@ def team_bullet(text: str, role: str) -> str:
     return match.group(1) if match else ""
 
 
-def unreleased_upgrade(changelog: str) -> str:
-    unreleased = changelog.split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
-
-    return unreleased.split("\n### Upgrade\n", 1)[1]
+def release_upgrade(changelog: str) -> str:
+    return release_section(changelog).split("\n### Upgrade\n", 1)[1]
 
 
 class AgentTextTests(unittest.TestCase):
@@ -224,7 +223,7 @@ class DocsTests(unittest.TestCase):
 
 
 class ChangelogTests(unittest.TestCase):
-    """AC6: one Added and one Changed entry under Unreleased, found by their own text, and an Upgrade note."""
+    """AC6: one Added and one Changed entry in the release, found by their own text, and the Upgrade rerun."""
 
     def setUp(self) -> None:
         self.changelog = read("CHANGELOG.md")
@@ -232,7 +231,7 @@ class ChangelogTests(unittest.TestCase):
     def test_the_changelog_announces_the_skill(self) -> None:
         entries = changelog_entries(self.changelog, CHANGELOG_ADDED)
 
-        self.assertEqual([heading for heading, _ in entries], ["## Unreleased > ### Added"])
+        self.assertEqual([heading for heading, _ in entries], [f"{release_heading(self.changelog)} > ### Added"])
 
         for phrase in ("`~/.claude/skills/discovery`", "`~/.agents/skills/discovery`", "the `po` and the `analyst`",
                        "Name roles", "decision record 0013",
@@ -244,24 +243,20 @@ class ChangelogTests(unittest.TestCase):
     def test_the_changelog_announces_the_agents_change(self) -> None:
         entries = changelog_entries(self.changelog, CHANGELOG_CHANGED)
 
-        self.assertEqual([heading for heading, _ in entries], ["## Unreleased > ### Changed"])
+        self.assertEqual([heading for heading, _ in entries], [f"{release_heading(self.changelog)} > ### Changed"])
 
         for phrase in ("decided", "stayed open", "not discussed", "questions file", "the `po`", "read-only",
                        "the chat", "filter"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, entries[0][1])
 
-    def test_the_upgrade_note_asks_to_rerun_the_installer_for_the_skill(self) -> None:
-        upgrade = unreleased_upgrade(self.changelog)
+    def test_the_upgrade_section_asks_to_rerun_the_installer(self) -> None:
+        upgrade = release_upgrade(self.changelog)
         numbers = [int(number) for number in re.findall(r"(?m)^(\d+)\. ", upgrade)]
-        # F1 of the issue's reviews: found among all the notes, so a later note does not move it.
-        notes = [flat(item) for item in re.split(r"(?m)^\d+\. ", upgrade)[1:]
-                 if "link the new `discovery` skill" in flat(item)]
 
         self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
-        self.assertEqual(len(notes), 1)
-        self.assertIn("Rerun `./scripts/install.sh` to link the new `discovery` skill", notes[0])
-        self.assertIn("Codex copies of the `po` and `analyst` agents", notes[0])
+        self.assertIn("`./scripts/install.sh` once", flat(upgrade))
+        self.assertIn("refreshes the Codex agent copies", flat(upgrade))
 
 
 if __name__ == "__main__":

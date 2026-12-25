@@ -35,7 +35,7 @@ The `role` of a record also accepts the reviewers generated from a role's source
 
 ### Comparing metrics across the switch to the review pairs
 
-From the merge of issue #144 into `main` (the switch of the `dev` and `architect` pairs, in the release that follows 0.2.0 and listed under Unreleased in `CHANGELOG.md` until then), the team's flow starts the reviewers generated from the `dev` and the `architect` instead of the reviewers they replace, so records and transcripts carry the new names from then on, and the older ones keep the former names. To compare a period before the switch with one after it, read the roles this way:
+From the merge of issue #144 into `main` (the switch of the `dev` and `architect` pairs, in release 0.3.0), the team's flow starts the reviewers generated from the `dev` and the `architect` instead of the reviewers they replace, so records and transcripts carry the new names from then on, and the older ones keep the former names. To compare a period before the switch with one after it, read the roles this way:
 
 | Before the switch | After the switch |
 | --- | --- |

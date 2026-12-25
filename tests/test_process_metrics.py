@@ -12,6 +12,8 @@ import re
 import unittest
 from pathlib import Path
 
+from changelog_support import release_section
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL = "core/skills/process-metrics/SKILL.md"
 REFERENCE = "core/skills/process-metrics/references/records-v1.md"
@@ -1983,7 +1985,7 @@ class ConsistencyTest(unittest.TestCase):
                     self.assertNotIn(phrase, " ".join(read(rel).split()))
 
     def test_changelog_and_decision_record_describe_finding_classification(self) -> None:
-        unreleased = read("CHANGELOG.md").split("## Unreleased", 1)[1].split("\n## ", 1)[0]
+        unreleased = release_section(read("CHANGELOG.md"))
         self.assertIn("`references/findings.md`", unreleased)
         self.assertNotIn("finding records are defined but not emitted", " ".join(unreleased.split()))
         decision = read("docs/decisions/0006-process-metrics-instrument.md")

@@ -14,6 +14,7 @@ import unittest
 
 import yaml
 
+from changelog_support import release_section
 from test_observability_source import ANCHORS, REFERENCE, REPO_ROOT, SHORT_ANCHORS, SOURCE, read, step
 from test_review_pairs_acceptance import core_reader
 from test_second_ai_phase_runs import PhaseRunTestCase, flat, sa_roles
@@ -195,16 +196,15 @@ class ManagedItemTests(unittest.TestCase):
 
 
 class UpgradeNoteTests(unittest.TestCase):
-    """AC22: the managed item has its Upgrade note, numbered after the earlier ones."""
+    """AC22: the Upgrade section of the release has the rerun that links the managed item."""
 
-    def test_the_upgrade_note_follows_the_earlier_ones(self) -> None:
-        unreleased = read("CHANGELOG.md").split("\n## Unreleased\n", 1)[1].split("\n## ", 1)[0]
-        upgrade = unreleased.split("\n### Upgrade\n", 1)[1]
+    def test_the_upgrade_section_links_the_skill(self) -> None:
+        upgrade = release_section(read("CHANGELOG.md")).split("\n### Upgrade\n", 1)[1]
         numbers = [int(number) for number in re.findall(r"(?m)^(\d+)\. ", upgrade)]
 
         self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
-        self.assertRegex(upgrade, rf"(?m)^\d+\. Rerun `\./scripts/install\.sh` to link the new `{SKILL}` skill for each"
-                                  r" installed\n")
+        self.assertRegex(upgrade, r"`\./scripts/install\.sh`\n +once")
+        self.assertIn("links the new agents (`dev-reviewer`, `architect-reviewer`) and skills", " ".join(upgrade.split()))
 
 
 class DevReviewerRunTests(PhaseRunTestCase):

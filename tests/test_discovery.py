@@ -15,6 +15,7 @@ from pathlib import Path
 
 import yaml
 
+from changelog_support import release_heading
 from test_question_filter_acceptance import changelog_entries
 from test_role_knowledge_skills import NEW_SKILLS, frontmatter, read, units
 
@@ -377,7 +378,7 @@ class UserDocsPrivacyTests(unittest.TestCase):
         entries = changelog_entries(read("CHANGELOG.md"), "The `po` and `analyst` agents accept meeting transcripts"
                                     " and notes as a source")
 
-        self.assertEqual([heading for heading, _ in entries], ["## Unreleased > ### Changed"])
+        self.assertEqual([heading for heading, _ in entries], [f"{release_heading(read('CHANGELOG.md'))} > ### Changed"])
         self.assertIn("accept meeting transcripts and notes as a source, handed over without personal data (people"
                       " replaced by roles),", entries[0][1])
         # F11 of the issue's QA.

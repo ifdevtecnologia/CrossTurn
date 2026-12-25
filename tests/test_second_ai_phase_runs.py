@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from changelog_support import release_section
 from second_ai_support import (
     ADAPTER,
     BRIEF,
@@ -1819,7 +1820,7 @@ class InstructionTests(unittest.TestCase):
         self.assertIn("**Amended by:** 0010", read("docs/decisions/0006-process-metrics-instrument.md").split("## Context", 1)[0])
         self.assertIn("a Review or Architecture line that names Codex, such as Review: Codex, effort `auto`, makes Codex run "
                       "that phase's roles in place of Claude's", read("config.example.md"))
-        unreleased = read("CHANGELOG.md").split("\n## ", 2)[1]
+        unreleased = release_section(read("CHANGELOG.md"))
         self.assertIn("Review and Architecture phases run by Codex with Claude Code conducting", unreleased)
         self.assertIn("second_ai.py run --kind role", unreleased)
 

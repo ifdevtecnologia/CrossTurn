@@ -19,6 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from changelog_support import release_section
 from test_install import InstallerTestCase
 from test_process_metrics import (
     ESTIMATION,
@@ -544,15 +545,15 @@ class DocumentationAcceptanceTest(unittest.TestCase):
         self.assertIn("The read-only check does not cover ignored files or files outside the repository", amendment)
 
     def test_ac36_changelog_has_the_change_and_the_upgrade_note(self) -> None:
-        unreleased = read("CHANGELOG.md").split("## Unreleased", 1)[1].split("\n## ", 1)[0]
+        unreleased = release_section(read("CHANGELOG.md"))
         changed = " ".join(unreleased.split("### Changed", 1)[1].split("\n### ", 1)[0].split())
         upgrade = " ".join(unreleased.split("### Upgrade", 1)[1].split())
 
         self.assertIn("Estimation step in `process-metrics`", changed)
         self.assertIn("blocked reasons are never published", changed)
-        self.assertIn("rerun `./scripts/install.sh` so the Codex agent copies in `~/.codex/agents/` are updated", upgrade)
+        self.assertIn("`./scripts/install.sh` once", upgrade)
+        self.assertIn("refreshes the Codex agent copies in `~/.codex/agents/`", upgrade)
         self.assertIn("`estimate_blocked`", upgrade)
-        self.assertIn("changes twelve agent definitions", upgrade)
         self.assertEqual(len(AGENT_ESTIMATORS) + len(PACKAGE_ROLES), 12)
 
 

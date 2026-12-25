@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from changelog_support import release_section
 from second_ai_support import (
     BRIEF,
     MODEL,
@@ -860,7 +861,7 @@ class DocumentationTests(unittest.TestCase):
 
     def test_the_changelog_adds_the_entry_without_an_upgrade_note(self) -> None:
         # AC24: no managed item.
-        unreleased = self.read("CHANGELOG.md").split("\n## ")[1]
+        unreleased = release_section(self.read("CHANGELOG.md"))
         added, upgrade = unreleased.split("### Upgrade")
 
         self.assertIn("- Second validation of Architecture by Codex:", added.split("### Changed")[0])

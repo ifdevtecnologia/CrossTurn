@@ -7,6 +7,8 @@ before this file existed and has no Git tag; 0.2.0 is the first tagged version (
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-25
+
 ### Added
 - `scripts/status.sh`: a read-only report of the toolkit version of the checkout (latest released
   `CHANGELOG.md` section and Git commit) and of every installed item (`ok`, `outdated`, `modified`,
@@ -603,145 +605,115 @@ before this file existed and has no Git tag; 0.2.0 is the first tagged version (
   `adopted:` (`would adopt:` in a dry run), instead of "unchanged".
 
 ### Upgrade
-1. `git pull`, then rerun `./scripts/install.sh` (it is idempotent) to link the new
-   `process-metrics` skill for each installed target. Until you do, the global instructions name a
-   skill that is not installed yet: the main agent reports it and continues without records.
-2. To decide ahead of the question, add `process-metrics: on`, `process-metrics: local` or
-   `process-metrics: off`, alone on its line, to the project's root `AGENTS.md` (Codex does not read
-   a line that is only in `CLAUDE.md`). For `local`, set `PROCESS_METRICS_DIR` to an absolute
-   directory outside every repository.
-3. The estimation step changes twelve agent definitions: rerun `./scripts/install.sh` so the Codex
-   agent copies in `~/.codex/agents/` are updated (the Claude Code agents are links and follow the
-   checkout). If you read `process-metrics v1` comments with your own tools, make them accept the
-   planning block's `requested_by`, the estimate's `assumption` and the `estimate_blocked` record
-   before the estimation step posts with `process-metrics: on`, and take the first move to Doing
-   from the board's events, as the updated reader rule says.
-4. If you already use the `process-metrics` extractor, copy the export command of
-   `docs/process-metrics.md` again: exports made with the earlier one are refused
-   (`missing_field`). Extract again with `--previous`, which still accepts your `invocations.csv`:
-   the earlier `issues.csv` and `role_effort.csv` lack the new columns, and the monthly report
-   (`pm_report.py`) refuses them. Set `escaped_tracking_since` once you label escaped defects. An issue with
-   more than 100 references from issues and pull requests now stops the run
-   (`nested_page_incomplete`): add it to `skip_issues`, but copy `invocations.csv` first, since
-   skipping also drops the rows kept by `--previous` and can change the links of escaped defects.
-   The extractor is not installed, so this needs no installer rerun.
-5. Rerun `./scripts/install.sh` to link the new reader of the toolkit settings at
-   `~/.local/share/ifdev-agent-team/settings` and the runtime of the second validation at
-   `~/.local/share/ifdev-agent-team/second-ai`, and to create `~/.config/ifdev-agent-team/config.md`
-   from `config.example.md` (an existing file is left untouched). On a machine where `~/.local` or
-   `~/.local/share` is a symbolic link, the installer, also when uninstalling, refuses before
-   changing anything, as for any symlinked parent. When your home directory or `~/.config` is a
-   symbolic link, belongs to another user or can be written by its group or by others, the installer
-   does not create `config.md`, warns `not created: …` and installs the rest. When
-   `~/.config/ifdev-agent-team` is in that state, the installer (not the uninstaller) refuses before
-   changing anything: fix it first (`./scripts/install.sh --dry-run` shows `skipped` or `refused` and
-   the reason).
-6. If you read `process-metrics v1` records with your own tools, accept `architecture-reviewer` in
-   `role`. The agent itself is replaced by the `architect-reviewer` in this release: steps 14 and 15
-   install the one and remove the other.
-7. Rerun `./scripts/install.sh` to link the new `second-ai` skill for each installed target; until you
-   do, the global instructions name a skill that is not installed and the main agent continues without
-   it. To use the second validation by Codex, create its dedicated home and log in there once, in your
+Upgrading from 0.2.0:
+
+1. Finish the reviews in progress, then run `git pull` and, right after it, `./scripts/install.sh`
+   once (it is idempotent; `--dry-run` first lists what it would do). For each installed target it
+   links the new agents (`dev-reviewer`, `architect-reviewer`) and skills, refreshes the Codex agent
+   copies in `~/.codex/agents/`, links the toolkit settings reader at
+   `~/.local/share/ifdev-agent-team/settings` and the second validation runtime at
+   `~/.local/share/ifdev-agent-team/second-ai`, creates `~/.config/ifdev-agent-team/config.md` from
+   `config.example.md` when it is absent, and removes the retired agents (step 4) and the
+   notifications (step 5). Until you run it, agents cite skills that are not installed, the Codex
+   copies are outdated and the hook entries in `~/.claude/settings.json` point to a script that no
+   longer exists, so Claude Code may report a hook error. Keep rerunning it after every `git pull`.
+2. The installer may refuse or skip something on your machine:
+   - A symbolic link at `~/.local`, `~/.local/share`, `~/.claude/agents` or `~/.codex/agents` stops
+     the installer and the uninstaller before any change, as any symlinked parent does, on a machine
+     with one target too: replace it with a real directory and rerun (see the troubleshooting of
+     `docs/installation.md`).
+   - When your home directory or `~/.config` is a symbolic link, belongs to another user or can be
+     written by its group or by others, `config.md` is not created (`not created: …`) and the rest is
+     installed. When `~/.config/ifdev-agent-team` is in that state, the installer (not the
+     uninstaller) refuses before changing anything: fix it first (`--dry-run` shows `skipped` or
+     `refused` and the reason).
+3. A personal skill of yours under one of the new names (for example `~/.claude/skills/devops`) is
+   moved to the backup directory; `--dry-run` lists it as a backup first, so rename it and restore it
+   from the backup. The agents read the installed global copy by path: rename a project skill with
+   the same name to avoid confusion.
+4. Retired agents: the installer removes their links in `~/.claude/agents/` and their unmodified
+   copies in `~/.codex/agents/`; a copy you edited, or your own file at one of those paths, is kept
+   and reported once. If your project's instructions or your own scripts name them, use the new roles:
+
+   | Retired | Use instead |
+   | --- | --- |
+   | `reviewer` | `dev-reviewer` (with the `change-review` skill, its default) |
+   | `security-reviewer` | `dev-reviewer` with the `secure-code-review` skill |
+   | `privacy-reviewer` | `dev-reviewer` with the `privacy-review` skill |
+   | `db-reviewer` | `dev-reviewer` with the `db-review` skill |
+   | `performance-reviewer` | `dev-reviewer` with the `performance-review` skill |
+   | `api-reviewer` | `dev-reviewer` with the `api-review` skill |
+   | `architecture-reviewer` | `architect-reviewer` |
+
+   Keep these names reserved for project agents: no global agent has them any more, but the
+   `process-metrics v1` records and the benchmark still read them as roles of the toolkit, and records
+   already published with them stay valid. `second_ai.py run --kind role --role <retired name>` exits
+   2 with a usage error that names the run replacing it. If your project's instructions expect the
+   main agent to implement or deliver, the `dev` now does both.
+5. Notifications: the installer removes the three hook entries an earlier version added to
+   `~/.claude/settings.json` (backing the file up first into `~/.ifdev-ai-tools/backups/`) and the
+   old links in `~/.claude/hooks/` and `~/.codex/notify/`. A hook entry you edited by hand, with
+   another path, is kept: remove it yourself. If you added the `notify` line to
+   `~/.codex/config.toml`, remove it by hand; the toolkit never edits that file.
+   `IFDEV_AGENT_NOTIFY` and `IFDEV_AGENT_SOUND` no longer have any effect, so you may drop them from
+   your shell profile.
+6. Project settings, each optional:
+   - Process metrics: to decide ahead of the question, add `process-metrics: on`,
+     `process-metrics: local` or `process-metrics: off`, alone on its line, to the project's root
+     `AGENTS.md` (Codex does not read a line that is only in `CLAUDE.md`). For `local`, set
+     `PROCESS_METRICS_DIR` or the settings file's local directory to an absolute directory outside
+     every repository.
+   - Diagrams are kept by default, also for projects installed before: to turn them off, add the
+     line `Diagrams: this project keeps no diagrams` to the project's `AGENTS.md`.
+   - Boards: add the Refinement option to the `Status` field of an existing GitHub Project, between
+     Backlog and To Do.
+7. To use the second validation by Codex, create its dedicated home and log in there once, in your
    own terminal (see `docs/second-ai.md`), then tick `Review: Codex` and allow the project by hand.
    `plan` and `run` refuse a checkout whose `second-ai` or `settings` files others, or a group shared
    with other users, can write; group write by your own private group (a umask of 002 with one group
    per user) is accepted. With a shared group, run `chmod -R g-w` on those two directories. The
    directories on the way to the dedicated home (`~/.local`, `~/.local/state` and
    `~/.local/state/ifdev-agent-team`) must not be writable by the group or others (`chmod go-w`).
-8. If you ticked `- [x] Testing: Codex` before this release, when it was reported as not supported
-   yet, it now runs in each `qa` cycle of every allowed project, without a new question, and runs the
-   project's tests there, whose output goes to the provider. Untick the line to keep it off. Nothing
-   needs reinstalling.
-9. If you ticked `- [x] Testing may write new tests` before this release, when it was reported as not
-   supported yet, Codex now proposes test files in each `qa` cycle, and the ones the team's
-   `dev-reviewer` approves are written into the project, run by the `qa` agent and committed and pushed with the
-   change, without a new question; they may repeat what Codex read. Untick
-   the line to keep them out. Nothing needs reinstalling: `apply` and its module come with the
-   linked `second-ai` directory.
-10. A Claude phase line with a model alias or an effort, written before this release when it was
-    reported as not supported yet, now applies to every role of that phase when Claude Code conducts,
-    without a new question; remove it or change it to keep the defaults. A toolkit older than this
-    release refuses a settings file with the effort `auto`. Rerun `./scripts/install.sh` so the Codex
-    copy of the `architect` agent gets its estimation pointer. If you read `process-metrics v1` records
-    with your own tools, make them accept `points`, `story_points` and an `architect` in
-    `estimate_blocked` before planning blocks with them are posted with `process-metrics: on`.
-11. Rerun `./scripts/install.sh` to link the new `delivery` skill for each installed target and to
-    refresh the Codex copies of the `dev`, `devops` and `qa` agents. Until you do, the `dev` cannot
-    read the skill its delivery invocation names. If your project's instructions expect the main
-    agent to implement or deliver, a delivery invocation of the `dev` now does it.
-12. Rerun `./scripts/install.sh` to link the fourteen new role skills for each installed target and to
-    refresh the Codex copies of every agent. Until you do, an agent cites a skill that is not installed
-    and works without its checklist. A personal skill already installed under one of the new names (for
-    example `~/.claude/skills/devops`) is moved to the backup directory on reinstall; `--dry-run` lists it
-    as a backup first, so rename it and restore it from the backup. The agents read the installed global
-    copy by path; rename a project skill with the same name to avoid confusion.
-13. If you read `process-metrics v1` records with your own tools, make them accept `dev-reviewer`
-    (review verdicts, findings and estimates) and `architect-reviewer` (verdict `none`) in `role`
-    before those reviewers record with `process-metrics: on` or `local`. Nothing needs reinstalling.
-14. Rerun `./scripts/install.sh` to link the new `dev-reviewer` and `architect-reviewer` agents for
-    Claude Code and to copy their two new files into `~/.codex/agents/` for Codex. Until you do, the
-    global instructions name agents that are not installed: the main agent reports it and runs the
-    review in a separate context, as for any unavailable role. The `reviewer`, the specialized
-    reviewers and the `architecture-reviewer` are retired (step 15); if your project's instructions
-    name them, switch to the `dev-reviewer` with the matching review skill and to the
-    `architect-reviewer`. A review in progress when you pull straddles the switch, and its
-    records read that way (the former names in its earlier cycles, `dev-reviewer` after): finish the
-    reviews in progress before you pull. An issue estimated before the pull and reviewed after it reads
-    `planned_not_run` for the former reviewers and `unplanned` for `dev-reviewer`: pull before an
-    issue's estimation step or after its review. If you read the second AI's results with your own tools,
-    accept the review skill names in `specialized_reviewers` and the `skill` key of a `dev-reviewer`
-    run.
-15. Rerun `./scripts/install.sh` to remove the retired agents: the links of `reviewer`,
-    `security-reviewer`, `privacy-reviewer`, `db-reviewer`, `performance-reviewer`, `api-reviewer`
-    and `architecture-reviewer` in `~/.claude/agents/` and their unmodified copies in
-    `~/.codex/agents/`; a copy you edited, or your own file at one of those paths, is kept and reported
-    once. If your project's instructions or your own scripts name them, use the new roles:
+8. Only if you installed from `main` between releases and already edited
+   `~/.config/ifdev-agent-team/config.md`: lines reported then as not supported yet now take effect,
+   without a new question.
+   - `- [x] Testing: Codex` now runs in each `qa` cycle of every allowed project and runs the
+     project's tests there, whose output goes to the provider. Untick it to keep it off.
+   - `- [x] Testing may write new tests` now lets Codex propose test files in each `qa` cycle; the
+     ones the `dev-reviewer` approves are written into the project, run by the `qa` agent and
+     committed and pushed with the change, and they may repeat what Codex read. Untick it to keep
+     them out.
+   - A Claude phase line with a model alias or an effort applies to every role of that phase when
+     Claude Code conducts, and a Codex phase line with a model or an effort when Codex conducts.
+     Remove or change a line to keep the defaults. A toolkit older than this release refuses a
+     settings file with the effort `auto`, whose band comment in your file may be outdated (see
+     Changed).
+   - A `## Notifications` section is ignored and may be deleted.
+9. If you read `process-metrics v1` records or the second AI's results with your own tools, before
+   records are posted with `process-metrics: on`:
+   - accept the roles `dev-reviewer` (review verdicts, findings and estimates),
+     `architect-reviewer` (verdict `none`) and `architecture-reviewer`;
+   - accept the planning block's `requested_by`, `points` and `story_points`, the estimate's
+     `assumption`, the `estimate_blocked` record (an `architect` in it too) and the `status` value
+     `refinement`;
+   - take the first move to Doing from the board's events, as the updated reader rule says;
+   - accept the review skill names in `specialized_reviewers` and the `skill` key of a
+     `dev-reviewer` run.
 
-    | Retired | Use instead |
-    | --- | --- |
-    | `reviewer` | `dev-reviewer` (with the `change-review` skill, its default) |
-    | `security-reviewer` | `dev-reviewer` with the `secure-code-review` skill |
-    | `privacy-reviewer` | `dev-reviewer` with the `privacy-review` skill |
-    | `db-reviewer` | `dev-reviewer` with the `db-review` skill |
-    | `performance-reviewer` | `dev-reviewer` with the `performance-review` skill |
-    | `api-reviewer` | `dev-reviewer` with the `api-review` skill |
-    | `architecture-reviewer` | `architect-reviewer` |
+   An issue estimated before the upgrade and reviewed after it reads `planned_not_run` for the former
+   reviewers and `unplanned` for `dev-reviewer`: upgrade before an issue's estimation step or after
+   its review. A review in progress during the upgrade has the former names in its earlier cycles.
+10. If you already use the `process-metrics` extractor (it is not installed), copy the export command
+    of `docs/process-metrics.md` again: exports made with the earlier one are refused
+    (`missing_field`). Extract again with `--previous`, which still accepts your `invocations.csv`;
+    the earlier `issues.csv` and `role_effort.csv` lack the new columns, and `pm_report.py` refuses
+    them. Set `escaped_tracking_since` once you label escaped defects. An issue with more than 100
+    references from issues and pull requests stops the run (`nested_page_incomplete`): add it to
+    `skip_issues`, but copy `invocations.csv` first, since skipping also drops the rows kept by
+    `--previous` and can change the links of escaped defects.
 
-    Keep these names reserved for project agents: no global agent has them any more, but the
-    `process-metrics v1` records and the benchmark still read them as roles of the toolkit. With another AI
-    running a phase, `second_ai.py run --kind role --role <retired name>` now exits 2 with a usage
-    error that names the run replacing it (`--role dev-reviewer --skill <review skill>` or
-    `--role architect-reviewer`). Records already published with the former names stay valid. Since
-    the retired agents of both targets are checked on every run, a `~/.codex/agents` or
-    `~/.claude/agents` that is a symbolic link stops the installer and the uninstaller before any
-    change even on a machine with one target, as any symlinked parent does: replace it with a real
-    directory and rerun (see the troubleshooting of `docs/installation.md`).
-16. Rerun `./scripts/install.sh` to link the new `discovery` skill for each installed target and to
-    refresh the Codex copies of the `po` and `analyst` agents. Until you do, those agents cite a
-    skill that is not installed and work from the request and the documentation as before.
-17. A Codex phase line with a model or an effort, written before this release when it was reported as
-    not supported yet, now applies to every role of that phase when Codex conducts, without a new
-    question; remove it or change it to keep the defaults (issue #136). The Codex global instructions
-    are a link to the checkout, so updating the checkout brings the sentence that applies it.
-18. Rerun `./scripts/install.sh` right after the `git pull` that brings the removal of the
-    notifications: until you do, the hook entries an earlier version added to
-    `~/.claude/settings.json` point to a script that no longer exists, and Claude Code may report a
-    hook error when a turn ends or it needs you. The installer removes those three entries (backing
-    the file up first into `~/.ifdev-ai-tools/backups/`) and the old links in `~/.claude/hooks/` and
-    `~/.codex/notify/`. A hook entry you edited by hand, with another path, is kept: remove it
-    yourself. If you added the `notify` line to `~/.codex/config.toml`, remove it by hand; the toolkit
-    never edits that file. The `## Notifications` section of `~/.config/ifdev-agent-team/config.md`
-    is ignored and may be deleted, and `IFDEV_AGENT_NOTIFY` and `IFDEV_AGENT_SOUND` no longer have any
-    effect, so you may drop them from your shell profile.
-19. Rerun `./scripts/install.sh` to link the new `observability-review` skill for each installed
-    target and to refresh the Codex copies of the `analyst`, `architect`, `architect-reviewer`,
-    `dev`, `dev-reviewer` and `qa` agents. Until you do, a `dev-reviewer` run for observability
-    reads a skill that is not installed, and the Codex agents miss their observability item.
-20. Rerun `./scripts/install.sh` to link the new `diagrams` skill for each installed target and to
-    refresh the Codex copies of the `architect`, `architect-reviewer`, `dev`, `dev-reviewer` and
-    `qa` agents. Until you do, those agents cite a skill that is not installed. The guidance is on
-    by default, also for projects installed before it: to turn it off in a project, add the line
-    `Diagrams: this project keeps no diagrams` to its `AGENTS.md`.
+On a new machine, install with `./scripts/install.sh --target claude` (or `--target codex`, or
+`--target all`).
 
 ## 0.2.0 - 2026-11-12
 

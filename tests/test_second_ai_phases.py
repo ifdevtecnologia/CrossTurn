@@ -11,6 +11,7 @@ import sys
 import unittest
 from typing import Any
 
+from changelog_support import release_section
 from second_ai_support import REPO_ROOT, EngineTestCase
 from test_toolkit_settings import HEAD, NOT_USED, CommandTestCase, found
 
@@ -561,7 +562,7 @@ class PhaseInstructionTests(unittest.TestCase):
         self.assertIn("- Status: Accepted (owner decisions of 2026-12-06)", metrics)
         self.assertIn("External `v1` readers must accept `points` and `story_points`", metrics)
         self.assertIn("issue #112", read("docs/decisions/0008-second-ai.md").split("## Context", 1)[0])
-        unreleased = read("CHANGELOG.md").split("\n## ", 2)[1]
+        unreleased = release_section(read("CHANGELOG.md"))
 
         for part in ("Phase lines with Claude Code conducting", "Story points in `process-metrics`"):
             with self.subTest(part=part):
@@ -597,7 +598,7 @@ class PhaseInstructionTests(unittest.TestCase):
         targets = read("docs/decisions/0004-tool-agnostic-targets.md")
         self.assertIn("issue #136", targets.split("## Context", 1)[0])
         self.assertIn("under 1 KB each, the Codex one under 1400 bytes since 0009's amendment of 2026-12-10", targets)
-        unreleased = read("CHANGELOG.md").split("\n## ", 2)[1]
+        unreleased = release_section(read("CHANGELOG.md"))
         entry = flat(unreleased.split("- Phase lines with Codex conducting:", 1)[1].split("\n- ", 1)[0])
 
         for part in ("`reasoning_effort` of `spawn_agent`", "codex-cli 0.175.0", "any slug of your account's catalog"):
@@ -605,13 +606,11 @@ class PhaseInstructionTests(unittest.TestCase):
                 self.assertIn(part, entry)
 
         self.assertNotIn("Codex phase lines stay `not supported yet`", flat(unreleased))
-        # No managed item is added or moved, but a Codex line written earlier changes behavior: one Upgrade note, in the
-        # form of note 10 for Claude.
+        # No managed item is added or moved, but a Codex line written earlier changes behavior: the Upgrade section
+        # says so, together with the Claude lines.
         upgrade = flat(unreleased.split("### Upgrade", 1)[1])
-        self.assertEqual(upgrade.count("#136"), 1)
-        self.assertIn("A Codex phase line with a model or an effort, written before this release when it was reported as "
-                      "not supported yet, now applies to every role of that phase when Codex conducts, without a new "
-                      "question; remove it or change it to keep the defaults (issue #136).", upgrade)
+        self.assertIn("and a Codex phase line with a model or an effort when Codex conducts. Remove or change a line to "
+                      "keep the defaults.", upgrade)
 
     def test_the_example_file_shows_an_alias_and_auto(self) -> None:
         example = read("config.example.md")

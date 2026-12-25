@@ -19,6 +19,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from changelog_support import release_section
 from second_ai_support import (
     BRIEF,
     MODEL,
@@ -789,7 +790,7 @@ class DocumentationTests(CodexTestCase):
         self.assertIn("**Amendment (2026-12-04, issue #110).** At the owner's request, the main agent ran the isolation", decision)
         self.assertIn("`user_files`", decision)
 
-        changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n## ")[1]
+        changelog = release_section((REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
         self.assertIn("Second validation of Review by Codex", changelog)
         self.assertIn("`second-ai` skill", changelog)
 
