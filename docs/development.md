@@ -81,7 +81,7 @@ benchmark/                           benchmark harness of ADR 0001 (not installe
 process-metrics/                     extractor of process-metrics v1 records and local transcripts into CSV files, and the monthly report
                                      of those files in English and Portuguese (not installed; imports the shared modules of ADR 0007
                                      from benchmark/; see docs/process-metrics.md)
-docs/                                guides, decision records and project templates
+docs/                                guides, decision records, diagrams, product documents and project templates
 tests/                               isolated automated tests (Python unittest); tiers.txt classifies each module as fast or full
 requirements-dev.txt                 pinned development tools: PyYAML, Ruff, coverage.py, shellcheck-py
 .shellcheckrc, ruff.toml, .coveragerc  ShellCheck, Ruff and coverage configuration
