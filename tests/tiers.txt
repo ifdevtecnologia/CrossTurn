@@ -21,6 +21,7 @@ fast test_benchmark_taskspec
 fast test_benchmark_taxonomy
 fast test_benchmark_transcripts
 fast test_branch_model
+fast test_branch_model_acceptance
 fast test_build_targets
 fast test_claude_hooks
 fast test_context_budget
