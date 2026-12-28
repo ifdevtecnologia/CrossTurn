@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the fast test tier: the modules marked `fast` in tests/tiers.txt, without coverage. Pull
 # requests run it in CI; the full suite (python3 -m unittest discover -s tests) runs in each task's
-# local QA and in the scheduled CI workflow. Arguments are passed to unittest (for example -v).
+# local QA and, in CI (.github/workflows/full.yml), on pull requests into main, weekly and on manual
+# runs. Arguments are passed to unittest (for example -v).
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
