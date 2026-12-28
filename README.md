@@ -136,7 +136,7 @@ Layout, generator, validator and tests: [docs/development.md](docs/development.m
 Needs Bash, `git` and `python3` (standard library only). The coding tools themselves are installed separately.
 
 ```bash
-git clone https://github.com/ifdevtecnologia/ifdev-agent-team.git
+git clone --branch main https://github.com/ifdevtecnologia/ifdev-agent-team.git
 cd ifdev-agent-team
 ./scripts/install.sh --target claude --dry-run   # review the plan; changes nothing
 ./scripts/install.sh --target claude             # or --target codex, or --target all

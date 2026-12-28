@@ -7,6 +7,36 @@ before this file existed and has no Git tag; 0.2.0 is the first tagged version (
 
 ## Unreleased
 
+### Added
+- Branching model in one line: a project whose instructions hold the exact line
+  `branch-model: integration=<branch> release=<prefix>/x.y.z` (with ` production=<branch>` when it is
+  not `main`), alone on its line, gets task branches and pull requests on its integration branch,
+  releases through a release branch, hotfixes from the production branch and merge-backs. The
+  `git-workflow` rule defines the base branch and the protected branches once, and the `delivery`,
+  `change-review` and `second-ai` skills follow it. An item is delivered (To Deploy) at the merge into
+  the integration branch and released (Done) at the merge into the production branch. An agent creates
+  a release branch or a tag only with your own message naming that operation and version. A project
+  without the line keeps the current flow. See `docs/customization.md` and decision record 0017.
+- The validator's check for direct pushes also covers `develop` and the integration, production, release
+  and protected branches; a prohibition still passes.
+
+### Changed
+- This repository uses the model: task work merges into `develop`, now the default branch, and `main`
+  holds only released versions, with a release every two weeks at first. `CONTRIBUTING.md` describes the
+  releases, who does each step and the rulesets, and `docs/diagrams/activity-release.md` shows them.
+- The installation commands clone `main`, the released version.
+- CI also runs the full suite with coverage on pull requests into `main`, in a workflow of its own,
+  `full.yml`: start it by hand with `gh workflow run full.yml`, no longer `validate.yml`. The SonarQube
+  Cloud analysis never runs on a pull request.
+
+### Upgrade
+- A checkout on `main` keeps receiving only released versions with `git pull`; nothing moves. No managed
+  item was added, moved or retired; for the `codex` target, rerun `./scripts/install.sh` as after every
+  `git pull`, since the `dev` agent changed.
+- Before a project declares the model: versions up to 0.3.0 do not read the `branch-model` line and say
+  nothing about it, so make the integration branch the repository's default branch until everyone who
+  works on the project has updated, and replace prose that describes an integration branch with the line.
+
 ## 0.3.0 - 2026-12-25
 
 ### Added
