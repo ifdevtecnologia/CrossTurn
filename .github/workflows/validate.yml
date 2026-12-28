@@ -1,30 +1,24 @@
 name: validate
 
-# Two tiers (docs/development.md, "Test tiers"): pull requests run the lint, the validator and the fast
-# tests; pushes to main run only the lint; the weekly schedule and manual runs (`gh workflow run
-# validate.yml`) run the full suite with coverage and the SonarQube Cloud analysis. Each task's gate is
-# its local QA run of the full suite in a clean clone.
+# The fast tier (docs/development.md, "Test tiers"): pull requests run the lint, the validator and the fast
+# tests; pushes to main run only the lint. The full suite runs in full.yml. Each task's gate is its local QA
+# run of the full suite in a clean clone.
 on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    # Mondays at 04:23 UTC, a quiet hour, off the top of the hour when scheduled runs pile up.
-    - cron: "23 4 * * 1"
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its previous run. Other events get a group of their own
-  # (the run id), so a push to main never cancels or queues behind a scheduled or manual full run.
+  # A new push to a pull request cancels its previous run of this workflow only (the group starts with the
+  # workflow's name). Pushes to main get a group of their own (the run id), so they never cancel or queue.
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -64,81 +58,3 @@ jobs:
       - name: Fast tests
         if: github.event_name == 'pull_request'
         run: bash scripts/fast_tests.sh -v
-
-  full:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Full history: the golden and upgrade tests compare with a pre-0004 commit.
-          fetch-depth: 0
-
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-
-      - name: Install dev dependencies
-        run: python3 -m pip install -r requirements-dev.txt
-
-      - name: Bash syntax
-        run: |
-          for script in scripts/*.sh scripts/lib/*.sh; do
-            bash -n "$script"
-          done
-
-      - name: Static validation
-        run: bash scripts/validate.sh
-
-      - name: Tests with coverage
-        run: |
-          coverage run -m unittest discover -s tests -v
-          coverage combine
-          coverage report
-          coverage xml -o coverage.xml
-
-      - name: Upload coverage report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-xml
-          path: coverage.xml
-          if-no-files-found: error
-          retention-days: 1
-
-  # Separate job so the token never shares a runner with the repository's tests and scripts:
-  # it only checks out the sources, downloads the coverage report and runs the scanner. It needs
-  # `full`, so it is skipped with it on pull requests and pushes, and runs only for main, so a manual
-  # run on another branch never hands the token to that branch's code. A literal ref, rather than
-  # github.event.repository.default_branch, which the schedule event's payload may not carry.
-  sonar:
-    needs: full
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      # Only whether the secret exists, never its value (a job-level `if` cannot read secrets):
-      # forks and repositories without the secret skip the analysis and stay green.
-      SONAR_ENABLED: ${{ secrets.SONAR_TOKEN != '' }}
-    steps:
-      - if: env.SONAR_ENABLED == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Full history for new-code detection and blame.
-          fetch-depth: 0
-
-      - name: Download coverage report
-        if: env.SONAR_ENABLED == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage-xml
-
-      - name: SonarQube Cloud analysis
-        if: env.SONAR_ENABLED == 'true'
-        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

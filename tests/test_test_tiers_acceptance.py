@@ -1,8 +1,8 @@
-"""Acceptance tests of the lean CI (issue #173), from its acceptance criteria: which jobs and steps of
-.github/workflows/validate.yml run for each event, by evaluating their `if` conditions, `needs` and
-concurrency with a synthetic GitHub context (AC1 to AC3); the real tests/tiers.txt through the real runner
-(AC4); and the developer documentation of the two tiers (AC5). AC6 (the measured time of a pull request run)
-is checked on GitHub after the merge and has no local test."""
+"""Acceptance tests of the lean CI (issue #173) and of the full suite on pull requests into main (issue #235, AC8),
+from their acceptance criteria: which jobs and steps of the workflows in .github/workflows run for each event, by
+evaluating their triggers, `if` conditions, `needs` and concurrency with a synthetic GitHub context (AC1 to AC3); the
+real tests/tiers.txt through the real runner (AC4); and the developer documentation of the two tiers (AC5). AC6 (the
+measured time of a pull request run) is checked on GitHub after the merge and has no local test."""
 
 from __future__ import annotations
 
@@ -17,7 +17,12 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = yaml.safe_load((REPO_ROOT / ".github/workflows/validate.yml").read_text(encoding="utf-8"))
+# Every workflow, so a new one that brings back a job of another is seen.
+WORKFLOWS = {path.stem: yaml.safe_load(path.read_text(encoding="utf-8"))
+             for path in sorted((REPO_ROOT / ".github/workflows").glob("*.y*ml"))}
+JOBS = {job: definition for workflow in WORKFLOWS.values() for job, definition in workflow["jobs"].items()}
+# The activity types that start a `pull_request` workflow without `types`; a new base branch is `edited`.
+DEFAULT_ACTIVITY = ("opened", "synchronize", "reopened")
 TIERS = REPO_ROOT / "tests/tiers.txt"
 SETUP_STEPS = ("actions/checkout", "actions/setup-python", "Install dev dependencies")
 SECRET = "synthetic-sonar-token"
@@ -116,9 +121,45 @@ def evaluate(expression, context: dict[str, object]) -> object:
     return result
 
 
-def github(event: str, ref: str, run_id: int = 101, secret: str = SECRET) -> dict[str, object]:
-    return {"github.workflow": WORKFLOW["name"], "github.event_name": event, "github.ref": ref,
-            "github.run_id": str(run_id), "secrets.SONAR_TOKEN": secret}
+def github(event: str, ref: str, run_id: int = 101, secret: str = SECRET, base: str = "") -> dict[str, object]:
+    """The context of an event; `base` is the pull request's base branch, empty for any other event as on GitHub."""
+    return {"github.event_name": event, "github.ref": ref, "github.base_ref": base, "github.run_id": str(run_id),
+            "secrets.SONAR_TOKEN": secret}
+
+
+def pull_request(number: int, base: str, run_id: int = 101, action: str = "opened") -> dict[str, object]:
+    return {**github("pull_request", f"refs/pull/{number}/merge", run_id=run_id, base=base),
+            "github.event.action": action}
+
+
+def starts(workflow: dict, context: dict[str, object]) -> bool:
+    """Whether the workflow's triggers start a run for a context. Only a `branches` filter of literal names is read;
+    another filter or a pattern fails, as in evaluate()."""
+    triggers = workflow[True]  # PyYAML reads the bare key `on` as the boolean true.
+    event = context["github.event_name"]
+    if event not in triggers:
+        return False
+
+    if event not in ("pull_request", "push"):
+        return True
+
+    filters = triggers[event] or {}
+    branches = filters.get("branches", [])
+    if set(filters) - {"branches"} or any(re.search(r"[*?+!\[]", branch) for branch in branches):
+        raise ValueError(f"unsupported filter of {event}: {filters!r}")
+
+    if event == "pull_request" and context.get("github.event.action", "opened") not in DEFAULT_ACTIVITY:
+        return False
+
+    branch = context["github.base_ref"] if event == "pull_request" else context["github.ref"].split("/", 2)[2]
+
+    return not branches or branch in branches
+
+
+def check_runs(context: dict[str, object]) -> dict[str, dict]:
+    """The jobs of the workflows that start for a context. Each one creates a check run, a skipped job included."""
+    return {job: definition for workflow in WORKFLOWS.values() if starts(workflow, context)
+            for job, definition in workflow["jobs"].items()}
 
 
 def run_plan(context: dict[str, object], jobs: dict[str, dict] | None = None) -> dict[str, list[dict]]:
@@ -128,7 +169,7 @@ def run_plan(context: dict[str, object], jobs: dict[str, dict] | None = None) ->
     ran: dict[str, list[dict]] = {}
     evaluated: set[str] = set()
 
-    for name, job in (WORKFLOW["jobs"] if jobs is None else jobs).items():
+    for name, job in (check_runs(context) if jobs is None else jobs).items():
         needs = job.get("needs", [])
         needs = [needs] if isinstance(needs, str) else needs
         unknown = [need for need in needs if need not in evaluated]
@@ -155,8 +196,9 @@ def commands(plan: dict[str, list[dict]]) -> str:
     return "\n".join(step.get("run", "") for steps in plan.values() for step in steps)
 
 
-def concurrency(context: dict[str, object]) -> tuple[object, object]:
-    settings = WORKFLOW["concurrency"]
+def concurrency(name: str, context: dict[str, object]) -> tuple[object, object]:
+    settings = WORKFLOWS[name]["concurrency"]
+    context = {**context, "github.workflow": WORKFLOWS[name]["name"]}
 
     return evaluate(settings["group"], context), evaluate(settings["cancel-in-progress"], context)
 
@@ -188,6 +230,22 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual(evaluate("on-${{ a == 'x' }}", {"a": "x"}), "on-true")
         self.assertEqual(evaluate("on-${{ a == 'y' }}", {"a": "x"}), "on-false")
 
+    def test_triggers_follow_the_event_the_branch_filter_and_the_activity(self) -> None:
+        workflow = {True: {"pull_request": {"branches": ["main"]}, "push": None, "schedule": [{"cron": "0 0 * * 1"}]}}
+
+        for context, expected in ((pull_request(7, "main"), True), (pull_request(7, "develop"), False),
+                                  (pull_request(7, "main", action="edited"), False),
+                                  (github("push", "refs/heads/feat/synthetic"), True),
+                                  (github("schedule", "refs/heads/develop"), True),
+                                  (github("workflow_dispatch", "refs/heads/main"), False)):
+            with self.subTest(context=context):
+                self.assertIs(starts(workflow, context), expected)
+
+    def test_an_unknown_trigger_filter_fails_instead_of_being_misread(self) -> None:
+        for filters in ({"types": ["edited"]}, {"branches": ["release/**"]}):
+            with self.subTest(filters=filters), self.assertRaises(ValueError):
+                starts({True: {"pull_request": filters}}, pull_request(7, "main"))
+
     def test_a_need_on_a_missing_or_later_job_fails(self) -> None:
         for jobs in ({"b": {"needs": "missing", "steps": []}},
                      {"b": {"needs": ["a"], "steps": []}, "a": {"steps": []}}):
@@ -196,15 +254,17 @@ class EvaluatorTests(unittest.TestCase):
 
 
 class PullRequestTests(unittest.TestCase):
-    """AC1: a pull request runs the lint, `bash -n`, the validator and the fast tier, without coverage, and a new
-    run of the same pull request cancels the previous one."""
+    """AC1: a pull request into the integration or a release branch runs the lint, `bash -n`, the validator and the
+    fast tier, without coverage, and a new run of the same pull request cancels the previous one."""
 
     def setUp(self) -> None:
-        self.context = github("pull_request", "refs/pull/7/merge")
-        self.plan = run_plan(self.context)
+        self.plan = run_plan(pull_request(7, "develop"))
 
     def test_ac1_only_the_checks_job_runs(self) -> None:
-        self.assertEqual(list(self.plan), ["checks"])
+        for base in ("develop", "release/1.2.3", "maintenance"):
+            with self.subTest(base=base):
+                self.assertEqual(run_plan(pull_request(7, base)), {"checks": self.plan["checks"]})
+                self.assertEqual(list(check_runs(pull_request(7, base))), ["checks"], "no skipped job either")
 
     def test_ac1_lint_syntax_validator_and_fast_tests_run(self) -> None:
         run = commands(self.plan)
@@ -220,13 +280,49 @@ class PullRequestTests(unittest.TestCase):
         self.assertNotIn("unittest discover", run)
 
     def test_ac1_a_new_push_to_the_same_pull_request_cancels_the_previous_run(self) -> None:
-        first = concurrency(github("pull_request", "refs/pull/7/merge", run_id=101))
-        second = concurrency(github("pull_request", "refs/pull/7/merge", run_id=102))
-        other = concurrency(github("pull_request", "refs/pull/8/merge", run_id=103))
+        for name in ("validate", "full"):
+            with self.subTest(workflow=name):
+                first = concurrency(name, pull_request(7, "main", run_id=101))
+                second = concurrency(name, pull_request(7, "main", run_id=102))
+                other = concurrency(name, pull_request(8, "main", run_id=103))
 
-        self.assertEqual(first[0], second[0])
-        self.assertIs(second[1], True)
-        self.assertNotEqual(first[0], other[0], "another pull request is not cancelled")
+                self.assertEqual(first[0], second[0])
+                self.assertIs(second[1], True)
+                self.assertNotEqual(first[0], other[0], "another pull request is not cancelled")
+
+
+class ReleasePullRequestTests(unittest.TestCase):
+    """Issue #235, AC8: a pull request into main, of a release or a hotfix, also runs the full suite, never Sonar."""
+
+    def setUp(self) -> None:
+        self.plan = run_plan(pull_request(7, "main"))
+
+    def test_ac8_the_checks_and_the_full_suite_run_without_sonar(self) -> None:
+        self.assertEqual(sorted(self.plan), ["checks", "full"])
+        self.assertIn("coverage run -m unittest discover -s tests", commands({"full": self.plan["full"]}))
+        self.assertEqual(self.plan["checks"], run_plan(pull_request(7, "develop"))["checks"])
+
+    def test_ac8_no_step_of_the_run_mentions_the_sonar_token(self) -> None:
+        self.assertNotIn("SONAR", yaml.safe_dump([JOBS[job] for job in self.plan]))
+
+    def test_ac8_the_event_alone_keeps_sonar_out_of_a_pull_request(self) -> None:
+        # Even with the ref of main, which GitHub never gives a pull request event.
+        self.assertNotIn("sonar", run_plan(github("pull_request", "refs/heads/main", base="main")))
+
+    def test_f1_a_retargeted_pull_request_has_no_full_check_until_a_push_or_a_reopening(self) -> None:
+        # A skipped job satisfies a required check, so `full` must be missing, not skipped, before and after the change
+        # of base, which is the activity `edited`.
+        self.assertNotIn("full", check_runs(pull_request(7, "develop")))
+        self.assertEqual(check_runs(pull_request(7, "main", action="edited")), {})
+
+        for action in ("synchronize", "reopened"):
+            with self.subTest(action=action):
+                self.assertIn("full", run_plan(pull_request(7, "main", action=action)))
+
+    def test_f1_the_two_workflows_of_a_pull_request_never_cancel_each_other(self) -> None:
+        context = pull_request(7, "main")
+
+        self.assertNotEqual(concurrency("validate", context)[0], concurrency("full", context)[0])
 
 
 class PushToMainTests(unittest.TestCase):
@@ -236,16 +332,17 @@ class PushToMainTests(unittest.TestCase):
         plan = run_plan(github("push", "refs/heads/main"))
 
         self.assertEqual(list(plan), ["checks"])
+        self.assertNotIn("full", check_runs(github("push", "refs/heads/main")))
         self.assertEqual([step_name(step) for step in plan["checks"] if step_name(step) not in SETUP_STEPS],
                          ["ShellCheck", "Ruff"])
 
     def test_ac2_a_push_never_cancels_or_joins_another_run(self) -> None:
-        push = concurrency(github("push", "refs/heads/main", run_id=201))
-        scheduled = concurrency(github("schedule", "refs/heads/main", run_id=202))
+        push = concurrency("validate", github("push", "refs/heads/main", run_id=201))
+        scheduled = concurrency("full", github("schedule", "refs/heads/main", run_id=202))
 
         self.assertIs(push[1], False)
         self.assertNotEqual(push[0], scheduled[0])
-        self.assertNotEqual(push[0], concurrency(github("push", "refs/heads/main", run_id=203))[0])
+        self.assertNotEqual(push[0], concurrency("validate", github("push", "refs/heads/main", run_id=203))[0])
 
 
 class FullSuiteTests(unittest.TestCase):
@@ -264,10 +361,14 @@ class FullSuiteTests(unittest.TestCase):
                 self.assertIn("coverage run -m unittest discover -s tests", run)
                 self.assertIn("coverage xml -o coverage.xml", run)
                 self.assertIn("SonarQube Cloud analysis", [step_name(step) for step in plan["sonar"]])
-                self.assertIs(concurrency(github(event, "refs/heads/main"))[1], False, "a full run is never cancelled")
+                self.assertIs(concurrency("full", github(event, "refs/heads/main"))[1], False,
+                              "a full run is never cancelled")
+
+    def test_ac3_the_schedule_of_a_default_branch_other_than_main_runs_the_suite_without_sonar(self) -> None:
+        self.assertEqual(list(run_plan(github("schedule", "refs/heads/develop"))), ["full"])
 
     def test_ac3_the_full_job_has_a_sufficient_timeout(self) -> None:
-        self.assertGreaterEqual(WORKFLOW["jobs"]["full"]["timeout-minutes"], 60)
+        self.assertGreaterEqual(JOBS["full"]["timeout-minutes"], 60)
 
     def test_ac3_sonar_downloads_the_report_the_full_job_uploads_and_reads_its_path(self) -> None:
         plan = run_plan(github("schedule", "refs/heads/main"))
@@ -280,7 +381,7 @@ class FullSuiteTests(unittest.TestCase):
         self.assertIn("sonar.python.coverage.reportPaths=coverage.xml", properties.splitlines())
 
     def test_ac3_sonar_never_runs_on_pull_requests_or_pushes_to_main(self) -> None:
-        for context in (github("pull_request", "refs/pull/7/merge"), github("push", "refs/heads/main")):
+        for context in (pull_request(7, "develop"), github("push", "refs/heads/main")):
             with self.subTest(event=context["github.event_name"]):
                 plan = run_plan(context)
 
@@ -339,9 +440,16 @@ class DocumentationTests(unittest.TestCase):
         cls.guide = guide
         cls.section = guide.split("### Test tiers\n", 1)[1].split("\n### ", 1)[0]
 
+    def test_f1_no_document_starts_the_full_suite_through_the_workflow_that_lost_it(self) -> None:
+        # Only a hotfix branch cut before the first release still has the earlier validate.yml.
+        for path in (REPO_ROOT / "docs/development.md", REPO_ROOT / "sonar-project.properties",
+                     *(REPO_ROOT / ".github/workflows").iterdir()):
+            with self.subTest(file=path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"gh workflow run\s+(?:#\s+)?validate\.yml")
+
     def test_ac5_the_section_explains_both_tiers_the_gate_and_the_manual_run(self) -> None:
         for text in ("**fast:**", "**full:**", "tests/tiers.txt", "bash scripts/fast_tests.sh",
-                     "python3 -m unittest discover -s tests -v", "gate", "gh workflow run validate.yml",
+                     "python3 -m unittest discover -s tests -v", "gate", "gh workflow run full.yml",
                      "workflow_dispatch", "schedule", "pull_request"):
             self.assertIn(text, self.section)
 

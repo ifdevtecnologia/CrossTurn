@@ -12,12 +12,14 @@ For anyone installing the agent team on a machine. The short version is in the [
 ## Install
 
 ```bash
-git clone https://github.com/ifdevtecnologia/ifdev-agent-team.git
+git clone --branch main https://github.com/ifdevtecnologia/ifdev-agent-team.git
 cd ifdev-agent-team
 ./scripts/install.sh --target claude --dry-run   # review the plan; changes nothing
 ./scripts/install.sh --target claude             # or --target codex, or --target all for both
 ./scripts/validate.sh                            # optional: validate the checkout (needs the dev dependency)
 ```
+
+`--branch main` gives you the last released version, and `git pull` the next ones; the default branch, `develop`, holds changes that are not released yet.
 
 The entry-point scripts are versioned with the executable bit (the validator enforces it). If your checkout lost it, `bash scripts/install.sh` works the same way.
 

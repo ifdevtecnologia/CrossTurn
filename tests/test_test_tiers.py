@@ -1,7 +1,7 @@
-"""The two test tiers and the CI workflow that runs them (issue #173): tests/tiers.txt classifies every
-test module, scripts/fast_tests.sh runs the fast tier, and .github/workflows/validate.yml runs the fast
-tier on pull requests, only the lint on pushes to main and the full suite with coverage and Sonar on the
-weekly schedule and manual runs."""
+"""The two test tiers and the CI workflows that run them (issue #173): tests/tiers.txt classifies every
+test module, scripts/fast_tests.sh runs the fast tier, .github/workflows/validate.yml runs the fast tier on pull
+requests and only the lint on pushes to main, and .github/workflows/full.yml runs the full suite with coverage on
+pull requests into main (issue #235), the weekly schedule and manual runs, with Sonar only on the last two."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TIERS = REPO_ROOT / "tests/tiers.txt"
 RUNNER = REPO_ROOT / "scripts/fast_tests.sh"
-WORKFLOW = REPO_ROOT / ".github/workflows/validate.yml"
+WORKFLOWS = {name: REPO_ROOT / f".github/workflows/{name}.yml" for name in ("validate", "full")}
 TIER_NAMES = ("fast", "full")
 
 
@@ -110,38 +110,53 @@ class FastRunnerTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    """The tiers in .github/workflows/validate.yml."""
+    """The tiers in .github/workflows/validate.yml and .github/workflows/full.yml."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        cls.jobs = cls.workflow["jobs"]
+        cls.workflows = {name: yaml.safe_load(path.read_text(encoding="utf-8")) for name, path in WORKFLOWS.items()}
+        cls.jobs = {job: definition for workflow in cls.workflows.values() for job, definition in workflow["jobs"].items()}
 
     def steps(self, job: str) -> dict[str, dict]:
         """The steps of a job by name, or by action without the pinned version for unnamed steps."""
         return {step.get("name", step.get("uses", "").split("@")[0]): step for step in self.jobs[job]["steps"]}
 
-    def test_triggers(self) -> None:
-        # PyYAML reads the bare key `on` as the boolean true.
-        triggers = self.workflow[True]
+    def test_each_workflow_holds_its_jobs(self) -> None:
+        self.assertEqual({name: list(workflow["jobs"]) for name, workflow in self.workflows.items()},
+                         {"validate": ["checks"], "full": ["full", "sonar"]})
 
-        self.assertEqual(set(triggers), {"pull_request", "push", "schedule", "workflow_dispatch"})
-        self.assertEqual(triggers["push"], {"branches": ["main"]})
+    def test_the_checks_run_on_every_pull_request_and_on_pushes_to_main(self) -> None:
+        # PyYAML reads the bare key `on` as the boolean true.
+        self.assertEqual(self.workflows["validate"][True], {"pull_request": None, "push": {"branches": ["main"]}})
+
+    def test_the_full_workflow_starts_only_for_pull_requests_into_main_the_schedule_and_manual_runs(self) -> None:
+        # The branch filter, not an `if` of the job, keeps `full` out of other pull requests: a job skipped by its `if`
+        # would satisfy the required check of a pull request retargeted to main (issue #235, F1).
+        triggers = self.workflows["full"][True]
+
+        self.assertEqual(set(triggers), {"pull_request", "schedule", "workflow_dispatch"})
+        self.assertEqual(triggers["pull_request"], {"branches": ["main"]})
         self.assertEqual(len(triggers["schedule"]), 1)
         self.assertRegex(triggers["schedule"][0]["cron"], r"^\d+ \d+ \* \* \d$", "weekly")
 
     def test_a_new_pull_request_run_cancels_the_previous_one_and_other_events_are_not_grouped(self) -> None:
-        concurrency = self.workflow["concurrency"]
+        for name, workflow in self.workflows.items():
+            with self.subTest(workflow=name):
+                concurrency = workflow["concurrency"]
 
-        self.assertEqual(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}")
-        self.assertEqual(concurrency["group"],
-                         "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}")
+                self.assertEqual(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}")
+                self.assertEqual(concurrency["group"], "${{ github.workflow }}-"
+                                 "${{ github.event_name == 'pull_request' && github.ref || github.run_id }}")
+
+    def test_the_workflows_have_their_own_names_so_they_never_cancel_each_other(self) -> None:
+        self.assertEqual({name: workflow["name"] for name, workflow in self.workflows.items()},
+                         {name: name for name in WORKFLOWS})
 
     def test_pull_requests_run_lint_validator_and_fast_tests_without_coverage(self) -> None:
         job = self.jobs["checks"]
         steps = self.steps("checks")
 
-        self.assertEqual(job["if"], "github.event_name == 'pull_request' || github.event_name == 'push'")
+        self.assertNotIn("if", job)
         for name in ("ShellCheck", "Ruff"):
             self.assertNotIn("if", steps[name], f"{name} runs on pushes to main too")
         for name in ("Bash syntax", "Static validation", "Fast tests"):
@@ -153,22 +168,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([step["uses"] for step in job["steps"]
                           if step.get("uses", "").startswith("actions/upload-artifact")], [])
 
-    def test_schedule_and_manual_runs_run_the_full_suite_with_coverage_then_sonar(self) -> None:
+    def test_schedule_manual_runs_and_pull_requests_into_main_run_the_full_suite_with_coverage(self) -> None:
         job = self.jobs["full"]
         steps = self.steps("full")
 
-        self.assertEqual(job["if"], "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'")
+        self.assertNotIn("if", job, "a skipped `full` would satisfy the required check of main")
         self.assertEqual(job["timeout-minutes"], 60)
         self.assertIn("coverage run -m unittest discover -s tests -v", steps["Tests with coverage"]["run"])
         self.assertEqual(self.jobs["sonar"]["needs"], "full")
 
     def test_sonar_runs_only_for_main(self) -> None:
-        # `needs: full` also skips it on pull requests and pushes; the ref keeps a manual run on another
-        # branch from handing the token to that branch's code.
-        self.assertEqual(self.jobs["sonar"]["if"], "github.ref == 'refs/heads/main'")
+        # Two independent guards: the event keeps the token from pull request code, and the ref keeps a manual
+        # run on another branch from handing it to that branch's code.
+        self.assertEqual(self.jobs["sonar"]["if"],
+                         "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'")
 
     def test_actions_are_pinned_and_the_token_never_persists(self) -> None:
-        self.assertEqual(self.workflow["permissions"], {"contents": "read"})
+        for name, workflow in self.workflows.items():
+            self.assertEqual(workflow["permissions"], {"contents": "read"}, name)
         for job, definition in self.jobs.items():
             for step in definition["steps"]:
                 if "uses" not in step:
@@ -196,8 +213,8 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertNotIn("SONAR", yaml.safe_dump({key: value for key, value in definition.items()
                                                           if key != "steps"}))
-        self.assertNotIn("SONAR", yaml.safe_dump({key: value for key, value in self.workflow.items()
-                                                  if key != "jobs"}))
+        for workflow in self.workflows.values():
+            self.assertNotIn("SONAR", yaml.safe_dump({key: value for key, value in workflow.items() if key != "jobs"}))
 
     def test_secrets_appear_only_in_the_two_allowed_places(self) -> None:
         def mentions(node: object, path: tuple) -> list[tuple]:
@@ -213,10 +230,10 @@ class WorkflowTests(unittest.TestCase):
 
         scanner = [step.get("name") for step in self.jobs["sonar"]["steps"]].index("SonarQube Cloud analysis")
 
-        self.assertEqual(len(re.findall("secrets", yaml.safe_dump(self.workflow), re.IGNORECASE)), 2)
-        self.assertEqual(sorted(mentions(self.workflow, ()), key=str),
-                         sorted([("jobs", "sonar", "env", "SONAR_ENABLED"),
-                                 ("jobs", "sonar", "steps", scanner, "env", "SONAR_TOKEN")], key=str))
+        self.assertEqual(len(re.findall("secrets", yaml.safe_dump(self.workflows), re.IGNORECASE)), 2)
+        self.assertEqual(sorted(mentions(self.workflows, ()), key=str),
+                         sorted([("full", "jobs", "sonar", "env", "SONAR_ENABLED"),
+                                 ("full", "jobs", "sonar", "steps", scanner, "env", "SONAR_TOKEN")], key=str))
 
     def test_the_sonar_job_has_only_the_expected_keys(self) -> None:
         self.assertEqual(set(self.jobs["sonar"]), {"needs", "if", "runs-on", "timeout-minutes", "env", "steps"})

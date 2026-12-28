@@ -1,6 +1,7 @@
 # Test tiers (see docs/development.md, "Test tiers"): one line per tests/test*.py module (the pattern of unittest discover), `<tier> <module>`.
 #   fast  runs on every pull request (scripts/fast_tests.sh) and in the full suite;
-#   full  runs only in the full suite: each task's local QA run and the scheduled CI workflow.
+#   full  runs only in the full suite: each task's local QA run and, in CI (.github/workflows/full.yml), pull
+#         requests into main, the weekly schedule and manual runs.
 # Every module is listed exactly once (tests/test_test_tiers.py), so a new module fails until classified.
 # Chosen from the per-module times of a CI run under coverage (#173): a module is `fast` when its time on
 # CI keeps the fast tier within the pull request's target of about 3 to 5 minutes for the whole workflow;
@@ -19,6 +20,8 @@ fast test_benchmark_tables_acceptance
 fast test_benchmark_taskspec
 fast test_benchmark_taxonomy
 fast test_benchmark_transcripts
+fast test_branch_model
+fast test_branch_model_acceptance
 fast test_build_targets
 fast test_claude_hooks
 fast test_context_budget

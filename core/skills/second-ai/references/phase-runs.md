@@ -16,7 +16,7 @@ When `plan` reports Review or Architecture as `another_ai` with `readiness` `rea
 
 ## Review phase
 
-- In each review cycle, start on the phase's AI the `dev-reviewer` once per review skill that the team's criteria call for, `change-review` always included, instead of its subagents: `--role dev-reviewer --skill <review skill> --base <default branch>`, with the default branch the change will be merged into. When the criteria call for the `ux-reviewer`, it runs the same way with `--role ux-reviewer` and without `--skill`.
+- In each review cycle, start on the phase's AI the `dev-reviewer` once per review skill that the team's criteria call for, `change-review` always included, instead of its subagents: `--role dev-reviewer --skill <review skill> --base <base branch>`, with the task's base branch, as the `git-workflow` rule defines it. When the criteria call for the `ux-reviewer`, it runs the same way with `--role ux-reviewer` and without `--skill`.
 - The brief holds the objective, the acceptance criteria, the scope, the test evidence (the checks run and their results), the confirmed architecture decision or the path of its decision record when the Architect ran, and the path of the confirmed design when the UX designer ran.
 - A run whose `done` result has no findings, or only refused ones, does not pass yet: run the same role, with the same review skill, on the main AI, as its usual subagent, on the same tree and without the line's model and effort. Review moves on (to To Tests) only when every applicable run passed that way and the main AI's runs left no material finding.
 - Findings accepted from either AI go to the Dev; the next cycle starts again on the phase's AI.

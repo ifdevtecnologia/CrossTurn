@@ -29,13 +29,15 @@ bash scripts/validate.sh
 python3 -m unittest discover -s tests -v
 ```
 
-The full suite above is each task's gate: CI runs only the fast tier on pull requests (`bash scripts/fast_tests.sh`) and the full suite weekly, so classify every new test module in `tests/tiers.txt` (see [docs/development.md](docs/development.md#test-tiers)).
+The full suite above is each task's gate: CI runs only the fast tier on pull requests (`bash scripts/fast_tests.sh`), and the full suite on pull requests into `main` and weekly, so classify every new test module in `tests/tiers.txt` (see [docs/development.md](docs/development.md#test-tiers)).
 
 Do not weaken validator checks to make content pass. Do not open or add files that look like secrets; test fixtures are synthetic and generated in temporary directories.
 
 ## Git
 
-Follow `core/rules/git-workflow.md` for branches, commit messages and pull requests.
+Follow `core/rules/git-workflow.md` for branches, commit messages and pull requests. The line below declares this repository's branching model; [CONTRIBUTING.md](CONTRIBUTING.md#branching-and-releases) describes the releases, their schedule and who does each step.
+
+branch-model: integration=develop release=release/x.y.z
 
 ## Process metrics
 

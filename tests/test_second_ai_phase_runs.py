@@ -1714,7 +1714,7 @@ class InstructionTests(unittest.TestCase):
             # Issue #144 (AC43): the `dev-reviewer` once per review skill, with `--skill`.
             "start on the phase's AI the `dev-reviewer` once per review skill that the team's criteria call for, "
             "`change-review` always included, instead of its subagents: `--role dev-reviewer --skill <review skill> --base "
-            "<default branch>`",
+            "<base branch>`",
             "When the criteria call for the `ux-reviewer`, it runs the same way with `--role ux-reviewer` and without "
             "`--skill`",
             "the test evidence (the checks run and their results), the confirmed architecture decision or the path of its "
