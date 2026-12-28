@@ -216,6 +216,12 @@ REWRITTEN = {
         "Close the gaps with acceptance tests (see below)": ("Close the gaps with acceptance tests",),
     },
     "dev": {
+        # Issue #235: the merge commit of a conflicted merge-back is the one commit outside a delivery.
+        "Commit, push and open pull requests only in a delivery invocation": (
+            "Commit, push and open pull requests only in a delivery invocation, as the `git-workflow` rule authorizes and"
+            " the `delivery` skill describes, except the merge commit of a conflicted merge-back, which that rule allows.",
+            "Never deploy, apply or migrate anything remote, and make no other change to external services.",
+        ),
         "When the change touches a stack with a global skill": (
             "the `flutter-dev` skill, the `web-dev` skill, the `supabase-dev` skill and the `java-spring-dev` skill",
             "the `safe-refactor` skill when the task is a refactoring",

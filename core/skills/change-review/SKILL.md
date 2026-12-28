@@ -27,6 +27,8 @@ In priority order:
 6. Maintainability: unnecessary complexity, overengineering, relevant duplication, missed reuse of existing code, patterns or abstractions without a real problem to solve, responsibilities mixed in one unit, and scope beyond the request (see the `engineering-principles` rule). Report these with the simpler alternative (the existing code to reuse, the indirection to remove) and the cost of keeping the current form; a matter of taste is not a finding.
 7. Diagrams: when the project keeps diagrams or the diff meets a diagram trigger, follow the review section of the `diagrams` skill.
 
+A conflicted merge-back: review the resolution in the conflicting paths the hand-off names, with `git show --remerge-diff <merge>` (Git 2.36 or later), or without it `git diff <merge>^1 <merge> -- <paths>` and `git diff <merge>^2 <merge> -- <paths>`; a plain `git show` hides a resolution that took one side.
+
 Separate evidence from hypothesis. Do not manufacture findings to fill the report and do not demand style that a formatter or linter already covers.
 
 ## Output

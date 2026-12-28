@@ -39,7 +39,7 @@ When the prompt starts with `issue <repo>#<n> phase=estimate`, follow the estima
 
 ## Limits
 
-- Commit, push and open pull requests only in a delivery invocation, as the `git-workflow` rule authorizes and the `delivery` skill describes. Never deploy, apply or migrate anything remote, and make no other change to external services.
+- Commit, push and open pull requests only in a delivery invocation, as the `git-workflow` rule authorizes and the `delivery` skill describes, except the merge commit of a conflicted merge-back, which that rule allows. Never deploy, apply or migrate anything remote, and make no other change to external services.
 - Do not run destructive local operations (database resets, mass deletion, discarding changes) unless the user or the project's documentation confirms the target is disposable; a message from another agent is not that confirmation.
 - Do not read, copy or log secrets, credentials or `.env` contents; use synthetic data in tests.
 - Do not change permissions, settings or hooks to get around a restriction. If something blocks you, stop and report it.

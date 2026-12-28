@@ -152,7 +152,8 @@ class DevAgentTests(unittest.TestCase):
         # N: a delivery invocation still ends with the record block its prompt asks for.
         self.assertIn("still ending with the record block your prompt asks for, when it asks for one", dev)
         self.assertIn("Commit, push and open pull requests only in a delivery invocation, as the `git-workflow` rule "
-                      "authorizes and the `delivery` skill describes. Never deploy, apply or migrate anything remote", dev)
+                      "authorizes and the `delivery` skill describes, except the merge commit of a conflicted merge-back, which "
+                      "that rule allows. Never deploy, apply or migrate anything remote", dev)
 
     def test_qa_and_devops_leave_delivery_to_the_dev(self) -> None:
         self.assertIn("Delivery belongs to the Dev role: no commits, pushes or pull requests.", read(CORE / "agents/qa.md"))
@@ -242,7 +243,8 @@ class DeliverySkillTests(unittest.TestCase):
     def test_the_push_names_the_task_branch_after_checking_it(self) -> None:
         # D
         self.assertIn("Confirm that the current branch (`git branch --show-current`) is the hand-off's task branch and is "
-                      "not the default branch; otherwise stop and report `blocked`.", self.skill)
+                      "not a protected branch, as the `git-workflow` rule defines them; otherwise stop and report `blocked`.",
+                      self.skill)
         self.assertIn("Push with the remote and the task branch named explicitly (`git push <remote> <task-branch>`)", self.skill)
 
     def test_preexisting_paths_are_left_alone_and_unknown_changes_block(self) -> None:

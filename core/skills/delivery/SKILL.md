@@ -14,6 +14,8 @@ The hand-off gives:
 
 - whether delivery is authorized, as the `git-workflow` rule defines it;
 - the task branch, its base branch and the remote to push to;
+- when the project declares a branching model, its integration and production branches and the form of its release branches;
+- the kind of delivery, a task when the hand-off names no other: a release pull request (with the release branch and its commit), a merge-back (saying whether the Dev already committed the merge) or the creation of one ref (with its name, the user's quoted authorization and, for a tag, the merge commit to tag);
 - the issue, and whether the pull request uses `Refs #<n>` or `Closes #<n>`;
 - the task paths, which you group into logical commits with their messages, following the `git-workflow` rule;
 - the preexisting paths, changes that are not the task's: leave them unstaged and untouched;
@@ -21,7 +23,7 @@ The hand-off gives:
 - the pull request inputs: summary, validation, risks and notes;
 - any limit the project's instructions override.
 
-When an input is missing, or the working tree holds a change that is neither a task path nor a preexisting path, stop before committing and report `blocked` with those paths.
+When an input that the kind of delivery uses is missing, or the working tree holds a change that is neither a task path nor a preexisting path, stop before committing and report `blocked` with those paths.
 
 ## Without authorization
 
@@ -29,16 +31,22 @@ Commit nothing and push nothing: propose the commits and the pull request in [th
 
 ## Commits and pull request
 
-1. Confirm that the current branch (`git branch --show-current`) is the hand-off's task branch and is not the default branch; otherwise stop and report `blocked`.
+1. Confirm that the current branch (`git branch --show-current`) is the hand-off's task branch and is not a protected branch, as the `git-workflow` rule defines them; otherwise stop and report `blocked`.
 2. Check `git status` and stage only task paths, as the `git-workflow` rule says.
 3. Make one commit per logical change, with the messages of the `git-workflow` rule.
 4. Push with the remote and the task branch named explicitly (`git push <remote> <task-branch>`), then open the pull request against the base branch, with the summary, the validation actually run, the risks, the notes and the issue reference.
+
+**A release pull request**, when the hand-off names one: step 1 does not apply. Commit nothing, push nothing and do not check the release branch out. Open the pull request with the release branch as head and the production branch as base, then follow the checks. Fix nothing here: report every failure. The report says that Reviewer and QA did not run, as the `git-workflow` rule allows.
+
+**A merge-back**, when the hand-off names one. Fetch, then create the task branch from its base branch on the remote, merge the production branch into it (`git merge --no-ff <remote>/<production>`, with the default message) and continue from step 4; the report says that Reviewer and QA did not run, as the `git-workflow` rule allows. On a conflict, abort the merge and report `blocked` with the conflicting paths. When the hand-off says the Dev committed the merge, check that the merge commit is on the task branch, then continue from step 2 for any task paths.
+
+**Creating a release branch or a tag**, when the hand-off names one ref and carries the user's quoted authorization for that operation and version; without the quote, report `blocked`. Step 1 does not apply, and nothing is committed. Fetch, then check on the remote that the ref does not exist; when it does, report `blocked`. A release branch is created from the tip of the integration branch on the remote (`git push <remote> <remote>/<integration>:refs/heads/<release branch>`). A tag is created on the release or hotfix merge commit that the hand-off names, after checking that it is in the production branch on the remote, annotated or lightweight, as the project's earlier tags are, and pushed alone (`git push <remote> refs/tags/v<version>`). Create no other ref, never move, delete or recreate one, and publish no release. Report the ref and its commit; with no check to follow, the result is `no checks`.
 
 A failed push or failed authentication stops the invocation: report `blocked` with the error, without a workaround.
 
 ## Continuing a delivery
 
-When the prompt says the invocation continues a delivery whose checks did not register, the hand-off gives the pull request URL, the head commit, the time of the last push and the fix attempts already used. Skip staging, committing, pushing and opening the pull request. Run the branch check of step 1 above, then confirm that the pull request's head branch is the task branch, its base is the base branch, and its head commit equals both the hand-off's commit and your local HEAD; otherwise stop and report `blocked`. Then follow the checks from there. The limits below count from the original push and include the attempts of the earlier invocation. A delivery is continued at most once: when its checks do not register again, or cannot be waited for, report `partial` with that reason, whatever your agent definition says.
+When the prompt says the invocation continues a delivery whose checks did not register, the hand-off gives the pull request URL, the head commit, the time of the last push and the fix attempts already used. Skip staging, committing, pushing and opening the pull request. Run the branch check of step 1 above, then confirm that the pull request's head branch is the task branch, its base is the base branch, and its head commit equals both the hand-off's commit and your local HEAD; otherwise stop and report `blocked`. For a release pull request, skip that branch check and the comparison with your local HEAD: confirm instead that its head branch is the release branch, its head commit equals the hand-off's commit and its base is the production branch; otherwise stop and report `blocked`. Then follow the checks from there. The limits below count from the original push and include the attempts of the earlier invocation. A delivery is continued at most once: when its checks do not register again, or cannot be waited for, report `partial` with that reason, whatever your agent definition says.
 
 ## Following the checks
 

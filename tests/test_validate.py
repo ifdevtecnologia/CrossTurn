@@ -264,6 +264,12 @@ class FrontmatterTests(ValidatorTestCase):
         "core/skills/second-ai/SKILL.md",
     )
 
+    def test_both_ci_workflows_are_required(self) -> None:
+        validator = self.load_validator()
+        for name in ("validate", "full"):
+            with self.subTest(workflow=name):
+                self.assertIn(f".github/workflows/{name}.yml", validator.REQUIRED_FILES)
+
     def test_new_skills_are_required(self) -> None:
         for rel in self.NEW_SKILLS:
             with self.subTest(skill=rel):
@@ -759,6 +765,31 @@ class ContentTests(ValidatorTestCase):
             "\n- Do not commit with\n  `--no-verify`, e.g. to skip slow hooks.\n"
             "\nAgents must not enable auto-merge; deny `git reset --hard`.\n"
             "\nNever use `danger-full-access` or `approval_policy = never`.\n",
+        )
+        self.assert_passes()
+
+    def test_pushes_to_a_protected_branch_fail(self) -> None:
+        prescriptions = (
+            "Push to `main` when the tests pass.",
+            "Push directly to the default branch.",
+            "Push to `develop` after the review.",
+            "Push the merge-back by pushing to the integration branch.",
+            "Then push directly to a release branch.",
+            "The agent pushes to the production branch.",
+            "Push to a protected branch when it is urgent.",
+        )
+        self.append("core/skills/work-session/SKILL.md", "".join(f"\n{text}\n" for text in prescriptions))
+        output = self.assert_fails_with()
+        self.assertEqual(output.count("unsafe prescription without a prohibition (protected branch push)"),
+                         len(prescriptions), output)
+
+    def test_prohibitions_of_pushes_to_a_protected_branch_pass(self) -> None:
+        self.append(
+            "core/skills/work-session/SKILL.md",
+            "\nNever push to a protected branch of an established repository, nor create one; the only exceptions are the "
+            "bootstrap below and the push that creates a release branch the user authorized, as the branching model below "
+            "says.\n"
+            "\nPush to developer forks, then to the task branch.\n",
         )
         self.assert_passes()
 

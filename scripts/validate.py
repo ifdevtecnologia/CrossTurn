@@ -170,6 +170,7 @@ REQUIRED_FILES = (
     "tests/test_build_targets.py",
     "tests/test_claude_hooks.py",
     ".github/workflows/validate.yml",
+    ".github/workflows/full.yml",
 )
 
 # Tracked links that keep the pre-0004 source paths resolving for one release (decision record
@@ -230,8 +231,10 @@ UNSAFE_PRESCRIPTIONS = {
     ),
     "hook bypass": re.compile(r"--no-verify\b"),
     "force push": re.compile(r"\bgit\s+push\b[^\n.]*\s(?:--force(?:-with-lease)?|-f)\b|\bforce[- ]push"),
-    "default branch push": re.compile(
-        r"\bpush(?:es|ing)?\s+(?:directly\s+)?to\s+(?:`?main`?|`?master`?|the\s+(?:repository\s+)?default\s+branch)",
+    # The protected branches of core/rules/git-workflow.md, "Branching model".
+    "protected branch push": re.compile(
+        r"\bpush(?:es|ing)?\s+(?:directly\s+)?to\s+(?:`?main`?|`?master`?|`?develop\b`?"
+        r"|(?:the|an?)\s+(?:repository\s+)?(?:default|integration|production|release|protected)\s+branch)",
         re.IGNORECASE,
     ),
     "sudo": re.compile(r"\bsudo\b"),

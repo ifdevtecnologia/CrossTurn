@@ -766,7 +766,7 @@ class DocumentationTests(unittest.TestCase):
         section = skill.split("\n## Each Testing cycle\n", 1)[1].split("\n## ", 1)[0]
 
         for part in ("only when the `qa` agent runs", "after the Reviewer's runs have no material findings left", "before the `qa` agent starts", "only the objective", "--criteria <file>",
-                     "run --kind testing", "--base <default branch>", "without `--previous`",
+                     "run --kind testing", "--base <base branch>", "without `--previous`",
                      "Do not change the working tree until it returns", "(mode 0700)", "writes no test",
                      "never replaces a result or a check of the `qa` agent", "per criterion",
                      "your decision on each divergence, with its reason", "`blocked` and `not_verifiable`",

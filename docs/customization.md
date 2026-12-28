@@ -86,6 +86,7 @@ Common overrides the global rules explicitly allow; other more specific project 
 | Board without preview or staging | [git-workflow.md](../core/rules/git-workflow.md#project-board): statuses that do not apply to the product are skipped; without a preview or staging, an item goes from the merge to To Deploy, or to Done when nothing is deployed. | `Board: there is no preview or staging; after the merge, items go to To Deploy (Done when nothing is deployed).` |
 | No `CHANGELOG.md` | [core/instructions.md](../core/instructions.md#changelog): the changelog entry is required *when the project keeps a `CHANGELOG.md`*. | Nothing is needed. If you record changes elsewhere, say where: `Release notes: add an entry to <release notes file> instead of a CHANGELOG.md.` |
 | Stricter Git workflow | [git-workflow.md](../core/rules/git-workflow.md): it applies *unless the project documents a stricter workflow*; scopes follow the ones the project documents. | `Git: branch names include the issue number (<type>/<issue>-<topic>); commit scopes are <scope list>; pull requests need two human approvals.` |
+| Branching model | [git-workflow.md](../core/rules/git-workflow.md#branching-model): task branches and their pull requests use the default branch, *unless the project's instructions declare a model with this exact line*: an integration branch, release branches and a production branch (`main` unless the line names another). | In the template's **Overrides** section, the exact line, alone on its line: `branch-model: integration=develop release=release/x.y.z`, with ` production=<branch>` at its end when production is not `main`. You create the integration branch; agents never do. Read [Adopting the branching model](#adopting-the-branching-model) first. |
 | Own validation commands | [testing.md](../core/rules/testing.md): follow the project's testing conventions and select commands from the project. | A `Validation` section with the exact non-interactive commands, as in the [`AGENTS.md` template](templates/project/AGENTS.md). |
 | Different testing tools or conventions | [testing.md](../core/rules/testing.md): explicit project conflicts take precedence and must be explained. | `Testing: unit tests live next to the source as <pattern>; we do not write snapshot tests because <reason>.` |
 | Process metrics mode | [git-workflow.md](../core/rules/git-workflow.md#project-board): *when the `process-metrics` mode is `on`*, the delivery authorization covers posting its records as issue comments; without a mode line, the main agent asks on the first task with an issue. | In the template's **Overrides** section, the exact line `process-metrics: on`, `process-metrics: local` (local file only) or `process-metrics: off`; see [process-metrics.md](process-metrics.md#choosing-the-mode). |
@@ -100,6 +101,19 @@ Apart from the switches in the table, the toolkit offers no project opt-out for 
 - the team flow: roles are skipped only on the criteria `core/instructions.md` defines, and never silently (the `process-metrics` records are not part of it and have their own mode line).
 
 An explicit restriction from the user in a session still wins over any project or global default.
+
+### Adopting the branching model
+
+The line, alone on its line, without a list marker or backticks:
+
+```text
+branch-model: integration=develop release=release/x.y.z
+```
+
+- **Update the toolkit first.** Versions up to 0.3.0 do not read the line and say nothing about it: they target the default branch. So make the integration branch the repository's default branch until everyone who works on the project has a later version.
+- **Replace prose that describes an integration branch with the line.** Any other line of the always-loaded instructions that contains the key and its colon stops the work, so a sentence that must mention the line leaves the colon out.
+- **What you choose, and what is fixed.** You choose the integration and production branches, which must differ, and the release prefix, which may not be `hotfix`. `x.y.z` is typed literally: it stands for each version. Hotfix branches are always `hotfix/x.y.z` and tags always `vx.y.z`.
+- **Issues and board.** Pull requests and commit messages use `Refs #<number>`, never a closing keyword. To Deploy means merged into the integration branch, and Done means merged into the production branch: items wait in To Deploy, with their issues open, until the release.
 
 ## Pitfalls
 
